@@ -1,12 +1,13 @@
 // Lets Resale Ledger open with no internet connection.
 // Bump VERSION whenever you change any app file so installed copies pick up the update.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'resale-ledger-' + VERSION;
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'barcode.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache so a new VERSION never stores old files.
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -23,7 +24,7 @@ self.addEventListener('fetch', e => {
   if (!same && !font) return;
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(req, {ignoreSearch: same});
-    const fresh = fetch(req).then(res => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }).catch(() => hit);
+    const fresh = (same ? fetch(req.url, {cache: 'no-cache'}) : fetch(req)).then(res => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }).catch(() => hit);
     return hit || fresh;
   }));
 });

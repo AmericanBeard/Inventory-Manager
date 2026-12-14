@@ -21,10 +21,10 @@ const DEFAULT_SETTINGS = {stale: 60, pct: 13.25, fix: 0.40, prefix: 'IT-'};
 
 /* ---------- state ---------- */
 let data = {app: 'resale-ledger', version: 1, items: [], supplies: [], settings: {...DEFAULT_SETTINGS}, updatedAt: null};
-let items = [], supplies = [], demo = true;
+let items = [], supplies = [], demo = false, empty = true, showSample = false;
 let period = 'month', filter = 'stock', q = '', limit = 100;
 let fileHandle = null, fileOK = false, lastFileSave = null;
-try { period = localStorage.getItem('rl_period') || 'month'; filter = localStorage.getItem('rl_filter') || 'stock'; } catch (e) {}
+try { period = localStorage.getItem('rl_period') || 'month'; filter = localStorage.getItem('rl_filter') || 'stock'; showSample = localStorage.getItem('rl_sample') === '1'; } catch (e) {}
 const S = () => data.settings;
 
 /* ---------- storage: IndexedDB ---------- */
@@ -254,14 +254,21 @@ function renderData() {
   $('#backupMsg').textContent = lb ? 'Last backup: ' + short(lb) + ', ' + lb.getFullYear() + '.' : 'Download a copy of everything, or restore one you saved. No backup yet.';
   const when = data.updatedAt ? new Date(data.updatedAt) : null;
   $('#savestate').textContent = demo ? 'Showing sample data. Nothing is saved until you add something.'
+    : empty ? 'Nothing saved yet. Your data will be saved on this computer.'
     : 'Saved' + (linked ? ' to ' + fileHandle.name : ' on this computer') + (when ? ' · ' + when.toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '');
 }
 
 function apply() {
-  demo = !data.items.length && !data.supplies.length;
+  empty = !data.items.length && !data.supplies.length;
+  demo = empty && showSample;
   if (demo) { const s = sample(); items = s.items; supplies = s.supplies; }
   else { items = data.items; supplies = data.supplies; }
-  $('#demo').hidden = !demo;
+  // The sample-data strip only appears while nothing real has been logged.
+  $('#demo').hidden = !empty;
+  $('#demoMsg').textContent = demo
+    ? 'You’re looking at sample data. It isn’t saved and disappears when you add your first item.'
+    : 'Nothing logged yet. Add your first item bought to get started, or look around with sample data first.';
+  $('#demoBtn').textContent = demo ? 'Hide sample data' : 'Show sample data';
   renderHero(); renderHealth(); renderTable(); renderSupplies(); renderData();
   const cats = [...new Set(items.map(i => i.category).filter(Boolean))], srcs = [...new Set(items.map(i => i.source).filter(Boolean))];
   $('#cats').innerHTML = cats.map(c => '<option value="' + esc(c) + '">').join('');
@@ -417,7 +424,7 @@ $('#printList').addEventListener('click', async () => {
 
 /* ---------- backup, restore, export ---------- */
 $('#backupBtn').addEventListener('click', async () => {
-  if (demo) { toast('Nothing to back up yet. Sample data isn’t saved.'); return; }
+  if (empty) { toast('Nothing to back up yet.'); return; }
   data.lastBackup = nowISO();
   download('resale-ledger-backup-' + ymd(today()) + '.json', JSON.stringify(data, null, 1), 'application/json');
   await save(); toast('Backup downloaded');
@@ -426,13 +433,13 @@ $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
 $('#restoreInput').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let d; try { d = validate(JSON.parse(await f.text())); } catch (err) { toast(err.message || 'That file couldn’t be read'); return; }
-  const msg = 'This replaces everything here with the backup: ' + d.items.length + ' items and ' + d.supplies.length + ' supply costs.' + (demo ? '' : ' Your current data (' + data.items.length + ' items) will be replaced.');
+  const msg = 'This replaces everything here with the backup: ' + d.items.length + ' items and ' + d.supplies.length + ' supply costs.' + (empty ? '' : ' Your current data (' + data.items.length + ' items) will be replaced.');
   if (!(await ask('Restore this backup?', msg, 'Restore'))) return;
   const before = data; data = d; await save();
   toast('Backup restored', before.items.length || before.supplies.length ? () => { data = before; save(); } : null);
 });
 $('#exportBtn').addEventListener('click', () => {
-  if (demo) { toast('Nothing to export yet. Sample data isn’t saved.'); return; }
+  if (empty) { toast('Nothing to export yet.'); return; }
   const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const head = ['sku','title','category','source','boughtDate','cost','listPrice','soldDate','soldPrice','fees','ship','profit','notes'];
   const rows = [head.join(',')].concat(items.map(i => head.map(h => h === 'profit' ? (i.soldDate ? profitOf(i).toFixed(2) : '') : c(i[h])).join(',')));
@@ -453,7 +460,7 @@ $('#openFile').addEventListener('click', async () => {
   try {
     const [h] = await window.showOpenFilePicker({types: FILE_TYPES});
     const d = await readFile(h);
-    if (!demo && !(await ask('Open this data file?', 'It has ' + d.items.length + ' items. What’s in this browser now (' + data.items.length + ' items) will be replaced by the file. Download a backup first if you’re not sure.', 'Open file'))) return;
+    if (!empty && !(await ask('Open this data file?', 'It has ' + d.items.length + ' items. What’s in this browser now (' + data.items.length + ' items) will be replaced by the file. Download a backup first if you’re not sure.', 'Open file'))) return;
     const p = await h.requestPermission({mode: 'readwrite'});
     if (p !== 'granted') { toast('Permission is needed to save changes to that file'); return; }
     await useFile(h, d); toast('Opened ' + h.name);
@@ -466,7 +473,6 @@ $('#setForm').addEventListener('submit', async e => {
   e.preventDefault();
   data.settings = {stale: Math.max(1, Math.round(n($('#t_stale').value)) || 60), pct: n($('#t_pct').value), fix: n($('#t_fix').value), prefix: ($('#t_prefix').value.trim() || 'IT-').toUpperCase()};
   $('#setDlg').close();
-  if (demo) { apply(); toast('Settings applied. They’re saved once you add your first item.'); return; }
   await save(); toast('Settings saved');
 });
 
@@ -484,6 +490,7 @@ document.addEventListener('click', e => {
   else if (b.hasAttribute('data-showstale')) { filter = 'stale'; renderTable(); $('#inventory').scrollIntoView(); }
   else if (b.id === 'moreBtn') { limit += 100; renderTable(); }
 });
+$('#demoBtn').addEventListener('click', () => { showSample = !showSample; try { localStorage.setItem('rl_sample', showSample ? '1' : '0'); } catch (x) {} apply(); });
 $('#addItem').addEventListener('click', () => openItem());
 $('#addSupply').addEventListener('click', () => openSupply());
 $('#addSupply2').addEventListener('click', () => openSupply());

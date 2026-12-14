@@ -21,7 +21,7 @@ It installs like an app, works offline, and **keeps your data on your own comput
 2. Click the **Install** icon at the right end of the address bar, or the **Install app** button in the app.
 3. Resale Ledger now has its own window and a Start menu / Dock icon, and it works without internet.
 
-It shows sample data until you add your first item, so you can explore first.
+It starts empty. Click **Show sample data** if you want to look around with example numbers first. Sample data is never saved and goes away when you add your first item.
 
 ## Where your data lives
 
