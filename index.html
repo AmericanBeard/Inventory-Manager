@@ -185,7 +185,11 @@
     </div>
     <div class="g2">
       <label>Listed price<input id="f_list" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+      <label>Bin or location<input id="f_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
+    </div>
+    <div class="g2">
       <label>SKU (on the barcode)<input id="f_sku" required></label>
+      <div class="ebaylbl"><span>eBay custom label</span><div><code id="f_ebay"></code><button class="btn sm" type="button" id="copyEbay">Copy</button></div></div>
     </div>
     <div class="soldbox">
       <label class="toggle"><input type="checkbox" id="f_sold"> It sold</label>
@@ -279,7 +283,7 @@
   </form>
 </dialog>
 
-<datalist id="cats"></datalist><datalist id="srcs"></datalist>
+<datalist id="cats"></datalist><datalist id="srcs"></datalist><datalist id="bins"></datalist>
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastBtn" hidden>Undo</button></div>
 <div id="print" aria-hidden="true"></div>
 

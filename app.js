@@ -193,7 +193,7 @@ function renderHealth() {
   $('#aging').innerHTML = groups.map(g => '<div class="row"><span>' + g.l + '</span><div class="bar" title="' + g.k + ' items"><i class="' + g.c + '" style="width:' + (g.k / mx * 100) + '%"></i></div><span class="v num"><b>' + g.k + '</b> · ' + money0(g.v) + '</span></div>').join('');
   $('#staleh').textContent = stale.length ? stale.length + ' item' + (stale.length === 1 ? '' : 's') + ' unsold for ' + T + '+ days' : 'No stale items';
   $('#stalep').textContent = stale.length ? money(staleCap) + ' is sitting in these. Consider a price drop, a relist or an offer to watchers.' : 'Nothing has been waiting longer than ' + T + ' days. You can change that in Settings.';
-  $('#stale').innerHTML = stale.slice(0, 7).map(i => '<li><span class="t">' + esc(i.title) + '<br><small class="mute">' + esc(i.sku) + ' · paid ' + money(n(i.cost)) + '</small></span><span class="d num">' + ageOf(i) + 'd</span><button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Mark sold</button></li>').join('')
+  $('#stale').innerHTML = stale.slice(0, 7).map(i => '<li><span class="t">' + esc(i.title) + '<br><small class="mute">' + esc((i.bin ? 'Bin ' + i.bin + ' · ' : '') + i.sku) + ' · paid ' + money(n(i.cost)) + '</small></span><span class="d num">' + ageOf(i) + 'd</span><button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Mark sold</button></li>').join('')
     + (stale.length > 7 ? '<li style="grid-template-columns:1fr"><button class="btn sm ghost" type="button" data-showstale>See all ' + stale.length + ' stale items</button></li>' : '');
 }
 
@@ -201,7 +201,10 @@ function renderHealth() {
 function currentList() {
   const T = S().stale, qq = q.trim().toLowerCase();
   let list = items.filter(i => filter === 'all' || (filter === 'sold' ? !!i.soldDate : filter === 'stale' ? !i.soldDate && ageOf(i) >= T : !i.soldDate));
-  if (qq) list = list.filter(i => [i.sku, i.title, i.category, i.source, i.notes].join(' ').toLowerCase().includes(qq));
+  // Typing a bin exactly (e.g. "a1") shows just that bin; anything else searches every field.
+  const binHit = qq && items.some(i => binOf(i.bin).toLowerCase() === qq);
+  if (binHit) list = list.filter(i => binOf(i.bin).toLowerCase() === qq);
+  else if (qq) list = list.filter(i => [i.sku, i.bin, i.title, i.category, i.source, i.notes].join(' ').toLowerCase().includes(qq));
   return list.sort(filter === 'sold' ? (a, b) => String(b.soldDate).localeCompare(a.soldDate) : (a, b) => String(b.boughtDate).localeCompare(a.boughtDate) || String(b.sku).localeCompare(a.sku));
 }
 function renderTable() {
@@ -216,7 +219,7 @@ function renderTable() {
   $('#tbody').innerHTML = list.slice(0, limit).map(i => {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
     const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
-    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button></td>'
+    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="Bin">' + esc(i.bin) + '</span>' : '') + '</td>'
       + '<td class="ttl">' + esc(i.title) + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
@@ -273,6 +276,8 @@ function apply() {
   const cats = [...new Set(items.map(i => i.category).filter(Boolean))], srcs = [...new Set(items.map(i => i.source).filter(Boolean))];
   $('#cats').innerHTML = cats.map(c => '<option value="' + esc(c) + '">').join('');
   $('#srcs').innerHTML = srcs.map(c => '<option value="' + esc(c) + '">').join('');
+  const bins = [...new Set(data.items.map(i => binOf(i.bin)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  $('#bins').innerHTML = bins.map(c => '<option value="' + esc(c) + '">').join('');
 }
 
 /* ---------- sample data (shown until you add your own) ---------- */
@@ -322,12 +327,22 @@ function ask(title, msg, yes) {
 const SAMPLE_MSG = 'That’s a sample item. Add your own to get started.';
 
 /* ---------- item dialog ---------- */
-let editing = null, feesTouched = false;
+let editing = null, feesTouched = false, lastBin = '';
 function nextSku() {
   const pre = (S().prefix || 'IT-').toUpperCase(), real = data.items;
   const mx = real.reduce((m, i) => { const s = String(i.sku || ''); if (!s.startsWith(pre)) return m; const x = parseInt(s.slice(pre.length).replace(/\D/g, ''), 10); return isFinite(x) && x > m ? x : m; }, 0);
   return pre + String(mx + 1).padStart(4, '0');
 }
+// What to paste into eBay's "Custom label (SKU)": bin first so you see where it is, then the app SKU.
+const binOf = v => String(v || '').trim().toUpperCase();
+const ebayLabel = it => [binOf(it.bin), String(it.sku || '').toUpperCase()].filter(Boolean).join(' ');
+function showEbay() { $('#f_ebay').textContent = ebayLabel({bin: $('#f_bin').value, sku: $('#f_sku').value.trim()}); }
+['#f_bin', '#f_sku'].forEach(s => $(s).addEventListener('input', showEbay));
+$('#copyEbay').addEventListener('click', async () => {
+  const t = $('#f_ebay').textContent;
+  try { await navigator.clipboard.writeText(t); toast('Copied “' + t + '”. Paste it into the eBay listing’s Custom label.'); }
+  catch (e) { toast('Couldn’t copy. Select the label and copy it by hand.'); }
+});
 function setSold(on) { $('#f_sold').checked = on; $('#soldFields').hidden = !on; if (on && !$('#f_sdate').value) $('#f_sdate').value = ymd(today()); calcProfit(); }
 function calcProfit() { const p = n($('#f_sprice').value) - n($('#f_cost').value) - n($('#f_fees').value) - n($('#f_ship').value); const el = $('#f_profit'); el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg'; }
 function autoFee() { if (feesTouched) return; const p = n($('#f_sprice').value); $('#f_fees').value = p ? (p * S().pct / 100 + S().fix).toFixed(2) : ''; calcProfit(); }
@@ -337,6 +352,7 @@ function openItem(it, sell) {
   $('#f_title').value = it?.title || ''; $('#f_cat').value = it?.category || ''; $('#f_src').value = it?.source || '';
   $('#f_bought').value = it?.boughtDate || ymd(today()); $('#f_cost').value = it?.cost ?? ''; $('#f_list').value = it?.listPrice ?? '';
   $('#f_sku').value = it?.sku || nextSku(); $('#f_notes').value = it?.notes || '';
+  $('#f_bin').value = it?.bin || (it ? '' : lastBin); showEbay();
   $('#f_sdate').value = it?.soldDate || ''; $('#f_sprice').value = it?.soldPrice ?? (sell && it?.listPrice ? it.listPrice : ''); $('#f_fees').value = it?.fees ?? ''; $('#f_ship').value = it?.ship ?? '';
   $('#delItem').hidden = !it; $('#labelFromItem').hidden = !it;
   setSold(!!it?.soldDate || !!sell); if (sell) autoFee();
@@ -356,11 +372,13 @@ $('#itemForm').addEventListener('submit', async e => {
   if (dupe) { toast('SKU ' + sku + ' is already used by “' + dupe.title + '”'); $('#f_sku').focus(); return; }
   if (sold && !$('#f_sprice').value) { $('#f_sprice').focus(); toast('Enter what it sold for'); return; }
   const obj = clean({id: editing?.id || uid(), sku, title: $('#f_title').value.trim(), category: $('#f_cat').value.trim(), source: $('#f_src').value.trim(),
+    bin: binOf($('#f_bin').value),
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
     soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, soldPrice: sold ? n($('#f_sprice').value) : null, fees: sold ? n($('#f_fees').value) : null, ship: sold ? n($('#f_ship').value) : null,
     ebayKey: sold ? editing?.ebayKey : null, ebayOrder: sold ? editing?.ebayOrder : null,
     createdAt: editing?.createdAt || nowISO(), updatedAt: nowISO()});
   const prev = editing ? {...editing} : null;
+  if (!prev) lastBin = obj.bin || ''; // the next new item starts in the same bin
   $('#itemDlg').close();
   await put('items', obj);
   if (sold && !prev?.soldDate) toast('Sold · ' + money(profitOf(obj)) + ' profit', prev ? () => put('items', prev) : null);
@@ -400,12 +418,16 @@ $('#supForm').addEventListener('submit', async e => {
 /* ---------- barcode labels ---------- */
 let lblItem = null;
 function labelMarkup(it) {
-  const W = 450, H = 250, t = String(it.title || ''), title = t.length > 34 ? t.slice(0, 33) + '…' : t;
+  const W = 450, H = 250, bin = binOf(it.bin), t = String(it.title || '');
+  const max = bin ? 26 - bin.length : 34, title = t.length > max ? t.slice(0, max - 1) + '…' : t;
   const sub = (it.category ? it.category + ' · ' : '') + (it.boughtDate ? 'In ' + short(parse(it.boughtDate)) + " '" + it.boughtDate.slice(2, 4) : '');
   let bars; try { bars = barcodeBars(it.sku, 10, 70, W - 20, 120); } catch (e) { bars = ''; }
+  // With a bin: title on the left, bin in a black tag top-right. Without: title centred.
+  const bw = 26 + bin.length * 22, x = bin ? 16 : W / 2, anchor = bin ? 'start' : 'middle';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="2.25in" height="1.25in" viewBox="0 0 ' + W + ' ' + H + '"><rect width="' + W + '" height="' + H + '" fill="#fff"/>'
-    + '<text x="' + W / 2 + '" y="34" text-anchor="middle" font-family="Figtree, Arial, sans-serif" font-size="24" font-weight="700" fill="#000">' + esc(title) + '</text>'
-    + '<text x="' + W / 2 + '" y="58" text-anchor="middle" font-family="Figtree, Arial, sans-serif" font-size="17" fill="#333">' + esc(sub) + '</text>'
+    + (bin ? '<rect x="' + (W - 12 - bw) + '" y="8" width="' + bw + '" height="54" rx="8" fill="#000"/><text x="' + (W - 12 - bw / 2) + '" y="48" text-anchor="middle" font-family="Figtree, Arial, sans-serif" font-size="38" font-weight="800" fill="#fff">' + esc(bin) + '</text>' : '')
+    + '<text x="' + x + '" y="34" text-anchor="' + anchor + '" font-family="Figtree, Arial, sans-serif" font-size="24" font-weight="700" fill="#000">' + esc(title) + '</text>'
+    + '<text x="' + x + '" y="58" text-anchor="' + anchor + '" font-family="Figtree, Arial, sans-serif" font-size="17" fill="#333">' + esc(sub) + '</text>'
     + bars
     + '<text x="' + W / 2 + '" y="226" text-anchor="middle" font-family="Figtree, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="2" fill="#000">' + esc(it.sku) + '</text></svg>';
 }
@@ -442,7 +464,7 @@ $('#restoreInput').addEventListener('change', async e => {
 $('#exportBtn').addEventListener('click', () => {
   if (empty) { toast('Nothing to export yet.'); return; }
   const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ['sku','title','category','source','boughtDate','cost','listPrice','soldDate','soldPrice','fees','ship','profit','notes'];
+  const head = ['sku','bin','title','category','source','boughtDate','cost','listPrice','soldDate','soldPrice','fees','ship','profit','notes'];
   const rows = [head.join(',')].concat(items.map(i => head.map(h => h === 'profit' ? (i.soldDate ? profitOf(i).toFixed(2) : '') : c(i[h])).join(',')));
   const sh = ['date','category','desc','amount'], srows = [sh.join(',')].concat(supplies.map(s => sh.map(h => c(s[h])).join(',')));
   download('inventory-' + ymd(today()) + '.csv', rows.join('\n'), 'text/csv');
@@ -563,27 +585,46 @@ async function loadImport(file) {
   try { lines = readEbay(await file.text()); } catch (e) { toast(e.message || 'That file couldn’t be read'); return; }
   if (!lines.length) { toast('No sales found in that report. Check the date range you picked on eBay.'); return; }
   const done = new Set(data.imports || []), stock = data.items.filter(i => !i.soldDate);
+  const skuMap = new Map(data.items.map(i => [String(i.sku || '').toUpperCase(), i]));
   impLines = lines.map(l => {
+    const {item, bin, skuGuess} = splitLabel(l.sku, skuMap);
+    l = {...l, bin, skuGuess};
     if (done.has(l.key) || data.items.some(i => i.ebayKey === l.key)) return {...l, status: 'done'};
-    const bySku = l.sku && data.items.find(i => String(i.sku).toUpperCase() === l.sku.toUpperCase());
-    if (bySku) return {...l, status: 'sku', target: bySku.id};
+    if (item) return {...l, status: 'sku', target: item.id};
     const t = norm(l.title), sug = t ? stock.filter(i => { const x = norm(i.title); return x && (x === t || t.includes(x) || x.includes(t)); }) : [];
-    return {...l, status: 'ask', target: sug.length === 1 ? sug[0].id : '', sug: sug.map(i => i.id)};
+    const inBin = bin ? stock.filter(i => binOf(i.bin) === bin) : [];
+    const both = sug.filter(i => inBin.includes(i));
+    const pick = both.length === 1 ? both[0] : sug.length === 1 ? sug[0] : inBin.length === 1 ? inBin[0] : null;
+    return {...l, status: 'ask', target: pick ? pick.id : '', sug: sug.map(i => i.id), inBin: inBin.map(i => i.id)};
   });
   renderImport();
+}
+// eBay custom label -> the app item it names, plus the bin. Handles "A1 IT-0042", "A1-IT-0042", "IT-0042" and bin-only "A1".
+function splitLabel(label, skuMap) {
+  const L = String(label || '').trim().toUpperCase(), SEP = /^[\s\-,;|\/_·:]+|[\s\-,;|\/_·:]+$/g;
+  if (!L) return {item: null, bin: '', skuGuess: ''};
+  const toks = L.split(/[\s,;|\/_·:]+/).filter(Boolean), cands = [L];
+  for (const tok of toks) { cands.push(tok); let p = tok.indexOf('-'); while (p >= 0) { cands.push(tok.slice(p + 1)); p = tok.indexOf('-', p + 1); } }
+  for (const c of cands) { const it = skuMap.get(c); if (it) return {item: it, bin: L.replace(c, '').replace(SEP, '').trim(), skuGuess: c}; }
+  // No item has this SKU. A token that starts with your SKU prefix is a SKU; the rest is the bin.
+  const pre = (S().prefix || 'IT-').toUpperCase(), g = toks.find(x => x.startsWith(pre)) || '';
+  const rest = (g ? L.replace(g, '') : L).replace(SEP, '').trim();
+  return {item: null, bin: rest.length <= 12 ? rest : '', skuGuess: g};
 }
 function renderImport() {
   const m = impLines.filter(l => l.status === 'sku'), a = impLines.filter(l => l.status === 'ask'), d = impLines.filter(l => l.status === 'done');
   const pay = [...m, ...a].reduce((t, l) => t + l.payout, 0);
   const stock = data.items.filter(i => !i.soldDate).sort((x, y) => String(x.title).localeCompare(y.title));
   const opt = (l) => {
-    const sug = stock.filter(i => (l.sug || []).includes(i.id)), rest = stock.filter(i => !(l.sug || []).includes(i.id));
-    const o = i => '<option value="' + esc(i.id) + '"' + (l.target === i.id ? ' selected' : '') + '>' + esc(i.sku + ' · ' + i.title) + '</option>';
+    const s = l.sug || [], b = (l.inBin || []).filter(id => !s.includes(id));
+    const sug = stock.filter(i => s.includes(i.id)), bin = stock.filter(i => b.includes(i.id)), rest = stock.filter(i => !s.includes(i.id) && !b.includes(i.id));
+    const o = i => '<option value="' + esc(i.id) + '"' + (l.target === i.id ? ' selected' : '') + '>' + esc((i.bin ? i.bin + ' · ' : '') + i.sku + ' · ' + i.title) + '</option>';
     return '<option value="">Skip this sale</option><option value="new"' + (l.target === 'new' ? ' selected' : '') + '>Add as a new item (cost $0, fill in later)</option>'
       + (sug.length ? '<optgroup label="Looks like">' + sug.map(o).join('') + '</optgroup>' : '')
+      + (bin.length ? '<optgroup label="' + esc('In bin ' + l.bin) + '">' + bin.map(o).join('') + '</optgroup>' : '')
       + (rest.length ? '<optgroup label="Your items in stock">' + rest.map(o).join('') + '</optgroup>' : '');
   };
-  const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'SKU ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'sold ' + money(l.price), 'payout ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';
+  const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'Label ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'sold ' + money(l.price), 'payout ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';
   const byId = id => data.items.find(i => i.id === id);
   $('#impPreview').innerHTML =
     '<div class="isum"><div><b>' + m.length + '</b><span>matched by SKU</span></div><div><b>' + a.length + '</b><span>need you to pick</span></div><div><b>' + d.length + '</b><span>already imported</span></div><div><b class="num">' + money0(pay) + '</b><span>payout to import</span></div></div>'
@@ -604,8 +645,8 @@ async function applyImport() {
     if (l.status === 'done' || !l.target) continue;
     const sold = {soldDate: l.date || ymd(today()), soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, updatedAt: nowISO()};
     if (l.target === 'new') {
-      const taken = l.sku && data.items.some(i => String(i.sku).toUpperCase() === l.sku.toUpperCase());
-      data.items.push(clean({id: uid(), sku: l.sku && !taken ? l.sku.toUpperCase() : nextSku(), title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), cost: 0, notes: 'Imported from eBay. Add what you paid and the date you bought it.', createdAt: nowISO(), ...sold}));
+      const taken = l.skuGuess && data.items.some(i => String(i.sku).toUpperCase() === l.skuGuess);
+      data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), cost: 0, notes: 'Imported from eBay. Add what you paid and the date you bought it.', createdAt: nowISO(), ...sold}));
     } else {
       const it = data.items.find(i => i.id === l.target); if (!it) continue;
       Object.assign(it, sold);

@@ -34,6 +34,17 @@ Two things keep it safe:
 
 > ⚠️ If you clear your browser's site data, or uninstall the app and choose to remove its data, anything not saved to a file or backup is gone. Link a file or download a backup regularly.
 
+## Bins and the eBay custom label
+
+Give each item a **Bin or location** (like `A1`) to record where it's stored. New items start in the same bin as the last one you added.
+
+The item form shows the exact text to paste into the eBay listing's **Custom label (SKU)**: the bin, then the app SKU, like `A1 IT-0042`. Click **Copy** and paste it on eBay.
+
+- When it sells, eBay shows `A1` first, so you know which bin to open.
+- The importer reads `IT-0042` from the label to match the sale, even if the item has since moved bins.
+- Older listings labelled only `A1` still work: the importer suggests items in that bin with a similar title.
+- Type a bin (like `a1`) in the search box to see everything in it. Printed labels show the bin in a black tag.
+
 ## Import your eBay sales
 
 Instead of typing in each sale, load eBay's report and the app fills in the real numbers.
