@@ -119,16 +119,23 @@ const blabel = (d, p) => p === 'day' || p === 'week' ? short(d) : p === 'month' 
 
 // What you actually received for a sale. Older records without a payout work it out from price, fees and shipping.
 const payoutOf = it => it.payout != null ? n(it.payout) : n(it.soldPrice) - n(it.fees) - n(it.ship);
-const profitOf = it => payoutOf(it) - n(it.cost);
+// Items you sell for someone else (family, consignment) have an owner and your cut in percent.
+// Your cut comes out of what you received; the rest is theirs and never counts as your profit.
+const ownerOf = it => String(it.owner || '').trim();
+const cutOf = it => ownerOf(it) ? Math.min(100, Math.max(0, n(it.cut))) : 100;
+const shareOf = it => ownerOf(it) ? Math.round(payoutOf(it) * cutOf(it)) / 100 : payoutOf(it);
+const theirsOf = it => Math.round((payoutOf(it) - shareOf(it)) * 100) / 100;
+const profitOf = it => shareOf(it) - n(it.cost);
 function metrics(a, b) {
   const inR = s => { const d = parse(s); return d && d >= a && d < b; };
   const sold = items.filter(i => i.soldDate && inR(i.soldDate));
   const sup = supplies.filter(s => inR(s.date)).reduce((t, s) => t + n(s.amount), 0);
   const rev = sold.reduce((t, i) => t + payoutOf(i), 0);
+  const theirs = sold.reduce((t, i) => t + theirsOf(i), 0), mine = rev - theirs;
   const gross = sold.reduce((t, i) => t + profitOf(i), 0);
   const bought = items.filter(i => inR(i.boughtDate)).reduce((t, i) => t + n(i.cost), 0);
   const dts = sold.map(i => ddiff(parse(i.boughtDate), parse(i.soldDate))).filter(x => x >= 0);
-  return {rev, net: gross - sup, sup, count: sold.length, bought, avg: dts.length ? dts.reduce((x, y) => x + y, 0) / dts.length : null, margin: rev ? (gross - sup) / rev : null};
+  return {rev, theirs, mine, net: gross - sup, sup, count: sold.length, bought, avg: dts.length ? dts.reduce((x, y) => x + y, 0) / dts.length : null, margin: mine > 0 ? (gross - sup) / mine : null};
 }
 
 /* ---------- render: sales ---------- */
@@ -143,11 +150,13 @@ function renderHero() {
   const s = startOf(today(), period), e = add(s, period, 1), ps = add(s, period, -1);
   const m = metrics(s, e), pm = metrics(ps, s);
   $('#headline').textContent = money0(m.net) + ' net profit ' + NAMES[period][0];
-  $('#sub').textContent = m.count
-    ? 'You received ' + money(m.rev) + ' for ' + m.count + ' item' + (m.count === 1 ? '' : 's') + '. Profit is that minus what you paid for them and ' + money(m.sup) + ' of supplies and fees.'
-    : 'No sales logged ' + NAMES[period][0] + ' yet.' + (m.sup ? ' Supplies and fees so far: ' + money(m.sup) + '.' : '');
+  $('#sub').textContent = !m.count
+    ? 'No sales logged ' + NAMES[period][0] + ' yet.' + (m.sup ? ' Supplies and fees so far: ' + money(m.sup) + '.' : '')
+    : m.theirs > .004
+    ? 'You received ' + money(m.rev) + ' for ' + m.count + ' item' + (m.count === 1 ? '' : 's') + '. ' + money(m.theirs) + ' of that belongs to people you sell for, so your share is ' + money(m.mine) + '. Profit is your share minus what you paid and ' + money(m.sup) + ' of supplies and fees.'
+    : 'You received ' + money(m.rev) + ' for ' + m.count + ' item' + (m.count === 1 ? '' : 's') + '. Profit is that minus what you paid for them and ' + money(m.sup) + ' of supplies and fees.';
   const k = [
-    ['Money received', money0(m.rev), chg(m.rev, pm.rev)],
+    ['Money received', money0(m.rev), chg(m.rev, pm.rev) + (m.theirs > .004 ? '<i class="mute">' + money0(m.mine) + ' is yours</i>' : '')],
     ['Items sold', m.count, chg(m.count, pm.count)],
     ['Profit margin', m.margin == null ? '—' : (m.margin * 100).toFixed(0) + '%', ''],
     ['Avg days to sell', m.avg == null ? '—' : Math.round(m.avg), chg(m.avg, pm.avg, true)],
@@ -195,7 +204,7 @@ function renderHealth() {
   $('#aging').innerHTML = groups.map(g => '<div class="row"><span>' + g.l + '</span><div class="bar" title="' + g.k + ' items"><i class="' + g.c + '" style="width:' + (g.k / mx * 100) + '%"></i></div><span class="v num"><b>' + g.k + '</b> · ' + money0(g.v) + '</span></div>').join('');
   $('#staleh').textContent = stale.length ? stale.length + ' item' + (stale.length === 1 ? '' : 's') + ' unsold for ' + T + '+ days' : 'No stale items';
   $('#stalep').textContent = stale.length ? money(staleCap) + ' is sitting in these. Consider a price drop, a relist or an offer to watchers.' : 'Nothing has been waiting longer than ' + T + ' days. You can change that in Settings.';
-  $('#stale').innerHTML = stale.slice(0, 7).map(i => '<li><span class="t">' + esc(i.title) + '<br><small class="mute">' + esc((i.bin ? 'Bin ' + i.bin + ' · ' : '') + i.sku) + ' · paid ' + money(n(i.cost)) + '</small></span><span class="d num">' + ageOf(i) + 'd</span><button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Mark sold</button></li>').join('')
+  $('#stale').innerHTML = stale.slice(0, 7).map(i => '<li><span class="t">' + esc(i.title) + '<br><small class="mute">' + esc((i.bin ? 'Bin ' + i.bin + ' · ' : '') + i.sku + (ownerOf(i) ? ' · for ' + ownerOf(i) : ' · paid ' + money(n(i.cost)))) + '</small></span><span class="d num">' + ageOf(i) + 'd</span><button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Mark sold</button></li>').join('')
     + (stale.length > 7 ? '<li style="grid-template-columns:1fr"><button class="btn sm ghost" type="button" data-showstale>See all ' + stale.length + ' stale items</button></li>' : '');
 }
 
@@ -204,9 +213,12 @@ function currentList() {
   const T = S().stale, qq = q.trim().toLowerCase();
   let list = items.filter(i => filter === 'all' || (filter === 'sold' ? !!i.soldDate : filter === 'stale' ? !i.soldDate && ageOf(i) >= T : !i.soldDate));
   // Typing a bin exactly (e.g. "a1") shows just that bin; anything else searches every field.
+  // Typing a person's name exactly shows just the items you're selling for them.
   const binHit = qq && items.some(i => binOf(i.bin).toLowerCase() === qq);
+  const ownHit = qq && !binHit && items.some(i => ownerOf(i).toLowerCase() === qq);
   if (binHit) list = list.filter(i => binOf(i.bin).toLowerCase() === qq);
-  else if (qq) list = list.filter(i => [i.sku, i.bin, i.title, i.category, i.source, i.notes].join(' ').toLowerCase().includes(qq));
+  else if (ownHit) list = list.filter(i => ownerOf(i).toLowerCase() === qq);
+  else if (qq) list = list.filter(i => [i.sku, i.bin, i.title, i.category, i.source, i.owner, i.notes].join(' ').toLowerCase().includes(qq));
   return list.sort(filter === 'sold' ? (a, b) => String(b.soldDate).localeCompare(a.soldDate) : (a, b) => String(b.boughtDate).localeCompare(a.boughtDate) || String(b.sku).localeCompare(a.sku));
 }
 function renderTable() {
@@ -222,10 +234,10 @@ function renderTable() {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
     const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
     return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="Bin">' + esc(i.bin) + '</span>' : '') + '</td>'
-      + '<td class="ttl">' + esc(i.title) + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
+      + '<td class="ttl">' + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
-      + '<td class="r num">' + (sold ? money(payoutOf(i)) : i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td>'
+      + '<td class="r num">' + (sold ? money(payoutOf(i)) + (ownerOf(i) ? '<small class="' + (i.paidOut ? 'mute' : 'owe') + '">' + money(theirsOf(i)) + (i.paidOut ? ' paid' : ' owed') + '</small>' : '') : i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td>'
       + '<td class="r num">' + (sold ? '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + money(p) + '</span>' : '') + '</td>'
       + '<td><div class="racts">' + (sold ? '' : '<button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Sold</button>') + '<button class="btn sm ghost" type="button" data-edit="' + esc(i.id) + '">Edit</button></div></td></tr>';
   }).join('');
@@ -245,6 +257,64 @@ function renderSupplies() {
   $('#supcats').innerHTML = by.length ? by.map(x => '<div class="row" style="grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em"><span>' + esc(x.c) + '</span><div class="bar"><i style="width:' + (x.v / mx * 100) + '%"></i></div><span class="v num">' + money0(x.v) + '</span></div>').join('') : '<p class="mute">No supply costs logged ' + NAMES[period][0] + '.</p>';
   const rec = [...supplies].sort((a, b) => String(b.date).localeCompare(a.date)).slice(0, 8);
   $('#suplist').innerHTML = rec.length ? rec.map(x => '<li><span class="dt mute num">' + esc(x.date ? short(parse(x.date)) : '') + '</span><span><b style="font-weight:600">' + esc(x.desc) + '</b><br><small class="mute">' + esc(x.category || 'Other') + '</small></span><span class="num" style="font-weight:700">' + money(n(x.amount)) + '</span><button class="btn sm ghost" type="button" data-supedit="' + esc(x.id) + '">Edit</button></li>').join('') : '<li style="grid-template-columns:1fr"><div class="empty">Log mailers, boxes, tape and labels here so profit is real profit.</div></li>';
+}
+
+/* ---------- render: selling for others ---------- */
+const cutText = it => cutOf(it) ? fmtPct(cutOf(it)) + ' yours' : 'all theirs';
+const fmtPct = v => (Math.round(v * 100) / 100) + '%';
+function people() {
+  const by = new Map();
+  items.filter(ownerOf).forEach(i => { const k = ownerOf(i).toLowerCase(); if (!by.has(k)) by.set(k, {name: ownerOf(i), items: []}); by.get(k).items.push(i); });
+  const yr = String(today().getFullYear());
+  return [...by.values()].map(p => {
+    const hold = p.items.filter(i => !i.soldDate), sold = p.items.filter(i => i.soldDate);
+    const owedItems = sold.filter(i => !i.paidOut && theirsOf(i) > .004);
+    const cuts = [...new Set(p.items.map(cutOf))];
+    return {...p, hold, sold, owedItems,
+      oldest: hold.length ? Math.max(...hold.map(ageOf)) : null,
+      received: sold.reduce((t, i) => t + payoutOf(i), 0),
+      mine: sold.reduce((t, i) => t + profitOf(i), 0),
+      owed: owedItems.reduce((t, i) => t + theirsOf(i), 0),
+      paidYr: sold.filter(i => i.paidOut && String(i.paidOut).startsWith(yr)).reduce((t, i) => t + theirsOf(i), 0),
+      cut: cuts.length === 1 ? (cuts[0] ? fmtPct(cuts[0]) + ' to you' : 'They get everything') : 'Mixed cuts'};
+  }).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+}
+function renderPeople() {
+  const ps = people(), yr = today().getFullYear();
+  $('#peopleList').innerHTML = ps.length ? ps.map(p => {
+    const row = (l, v) => '<div class="prow"><span class="mute">' + l + '</span><b class="num">' + v + '</b></div>';
+    return '<div class="card person"><div class="dh"><h3>' + esc(p.name) + '</h3><span class="pill">' + esc(p.cut) + '</span></div>'
+      + row('Holding', p.hold.length + ' item' + (p.hold.length === 1 ? '' : 's') + (p.oldest != null ? ' · oldest ' + p.oldest + 'd' : ''))
+      + row('Sold', p.sold.length + ' for ' + money(p.received))
+      + row('Your profit', money(p.mine))
+      + row('Paid to them in ' + yr, money(p.paidYr))
+      + '<p class="owedline">' + (p.owed > .004 ? 'You owe ' + esc(p.name) + ' <b class="owe num">' + money(p.owed) + '</b>' : '<span class="mute">All paid up</span>') + '</p>'
+      + '<div class="acts">' + (p.owed > .004 ? '<button class="btn sm pri" type="button" data-payowner="' + esc(p.name) + '">Mark ' + money(p.owed) + ' paid</button>' : '')
+      + '<button class="btn sm" type="button" data-showowner="' + esc(p.name) + '">See items</button>'
+      + '<button class="btn sm ghost" type="button" data-stmt="' + esc(p.name) + '">Statement</button></div></div>';
+  }).join('') : '<div class="card"><p>Selling something for your dad, or taking an item on consignment? Open the item and fill in <b>Belongs to</b> with their name and <b>Your cut</b> (0% if you hand over everything). They’ll show up here.</p></div>';
+  $('#taxNote').textContent = ps.length ? 'For taxes: eBay reports the full sale amount to the IRS, including what you pass on. The Statement for each person lists every sale, your share, their share and when you paid them, so you can show that money wasn’t yours. Ask a tax preparer how to report it.' : '';
+}
+async function payOwner(name) {
+  const k = name.toLowerCase(), list = data.items.filter(i => ownerOf(i).toLowerCase() === k && i.soldDate && !i.paidOut && theirsOf(i) > .004);
+  if (!list.length) return;
+  const total = list.reduce((t, i) => t + theirsOf(i), 0), before = list.map(i => ({...i})), d = ymd(today());
+  if (!(await ask('Paid ' + name + ' ' + money(total) + '?', 'Marks ' + list.length + ' sold item' + (list.length === 1 ? '' : 's') + ' as paid today (' + short(today()) + ').', 'Mark paid'))) return;
+  list.forEach(i => { i.paidOut = d; i.updatedAt = nowISO(); });
+  await save();
+  toast('Marked ' + money(total) + ' paid to ' + name, () => { before.forEach(b => { const i = data.items.findIndex(x => x.id === b.id); if (i >= 0) data.items[i] = b; }); save(); });
+}
+function statement(name) {
+  const k = name.toLowerCase(), list = items.filter(i => ownerOf(i).toLowerCase() === k).sort((a, b) => String(a.boughtDate).localeCompare(b.boughtDate));
+  const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ['sku', 'title', 'dateReceived', 'soldDate', 'daysHeld', 'received', 'yourCutPct', 'yourShare', 'theirShare', 'paidToThem', 'notes'];
+  const rows = list.map(i => [i.sku, i.title, i.boughtDate, i.soldDate || '', i.soldDate ? ddiff(parse(i.boughtDate), parse(i.soldDate)) : ageOf(i),
+    i.soldDate ? payoutOf(i).toFixed(2) : '', cutOf(i), i.soldDate ? shareOf(i).toFixed(2) : '', i.soldDate ? theirsOf(i).toFixed(2) : '', i.paidOut || '', i.notes].map(c).join(','));
+  const sold = list.filter(i => i.soldDate), sum = f => sold.reduce((t, i) => t + f(i), 0);
+  rows.push(['TOTAL', '', '', '', '', sum(payoutOf).toFixed(2), '', sum(shareOf).toFixed(2), sum(theirsOf).toFixed(2), '', ''].join(','));
+  const slug = name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'owner';
+  download('statement-' + slug + '-' + ymd(today()) + '.csv', [head.join(',')].concat(rows).join('\n'), 'text/csv');
+  toast('Statement for ' + name + ' downloaded');
 }
 
 /* ---------- render: data panel ---------- */
@@ -274,7 +344,9 @@ function apply() {
     ? 'You’re looking at sample data. It isn’t saved and disappears when you add your first item.'
     : 'Nothing logged yet. Add your first item bought to get started, or look around with sample data first.';
   $('#demoBtn').textContent = demo ? 'Hide sample data' : 'Show sample data';
-  renderHero(); renderHealth(); renderTable(); renderSupplies(); renderData();
+  renderHero(); renderHealth(); renderTable(); renderSupplies(); renderPeople(); renderData();
+  const owners = [...new Set(data.items.map(ownerOf).filter(Boolean))].sort();
+  $('#owners').innerHTML = owners.map(c => '<option value="' + esc(c) + '">').join('');
   const cats = [...new Set(items.map(i => i.category).filter(Boolean))], srcs = [...new Set(items.map(i => i.source).filter(Boolean))];
   $('#cats').innerHTML = cats.map(c => '<option value="' + esc(c) + '">').join('');
   $('#srcs').innerHTML = srcs.map(c => '<option value="' + esc(c) + '">').join('');
@@ -346,7 +418,26 @@ $('#copyEbay').addEventListener('click', async () => {
   catch (e) { toast('Couldn’t copy. Select the label and copy it by hand.'); }
 });
 function setSold(on) { $('#f_sold').checked = on; $('#soldFields').hidden = !on; if (on && !$('#f_sdate').value) $('#f_sdate').value = ymd(today()); calcProfit(); }
-function calcProfit() { const p = n($('#f_got').value) - n($('#f_cost').value); const el = $('#f_profit'); el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg'; }
+function formItem() { return {owner: $('#f_owner').value, cut: $('#f_cut').value, payout: n($('#f_got').value)}; }
+function calcProfit() {
+  const f = formItem(), own = ownerOf(f), mine = shareOf(f), p = mine - n($('#f_cost').value), el = $('#f_profit');
+  el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg';
+  $('#f_profitL').textContent = own ? 'Your profit (' + cutText(f) + ')' : 'Profit on this item';
+  $('#ownerSold').hidden = !own;
+  if (own) { $('#f_theirsL').textContent = own + '’s share'; $('#f_theirs').textContent = money(theirsOf(f)); $('#f_paidL').textContent = 'I’ve paid ' + own + ' their share'; }
+}
+function ownerChanged(prefill) {
+  const own = $('#f_owner').value.trim();
+  $('#cutWrap').hidden = !own; $('#ownerHint').hidden = !own;
+  // Someone you've sold for before? Start with the same cut as last time.
+  if (prefill && own && $('#f_cut').value === '') {
+    const prev = data.items.filter(i => ownerOf(i).toLowerCase() === own.toLowerCase()).sort((a, b) => String(b.createdAt).localeCompare(a.createdAt))[0];
+    if (prev) $('#f_cut').value = cutOf(prev);
+  }
+  calcProfit();
+}
+$('#f_owner').addEventListener('input', () => ownerChanged(true));
+$('#f_cut').addEventListener('input', calcProfit);
 function openItem(it, sell) {
   editing = it || null;
   $('#itemTitle').textContent = it ? (sell ? 'Mark as sold' : 'Edit item') : 'Item bought';
@@ -355,6 +446,8 @@ function openItem(it, sell) {
   $('#f_sku').value = it?.sku || nextSku(); $('#f_notes').value = it?.notes || '';
   $('#f_bin').value = it?.bin || (it ? '' : lastBin); showEbay();
   $('#f_sdate').value = it?.soldDate || ''; $('#f_got').value = it?.soldDate ? payoutOf(it) : '';
+  $('#f_owner').value = it?.owner || ''; $('#f_cut').value = ownerOf(it || {}) ? cutOf(it) : ''; $('#f_paid').checked = !!it?.paidOut;
+  ownerChanged(false);
   $('#delItem').hidden = !it; $('#labelFromItem').hidden = !it;
   setSold(!!it?.soldDate || !!sell);
   $('#itemDlg').showModal();
@@ -373,8 +466,10 @@ $('#itemForm').addEventListener('submit', async e => {
   // Keep eBay's breakdown (from an import) only while the received amount is unchanged.
   const got = sold ? Math.round(n($('#f_got').value) * 100) / 100 : null;
   const keep = sold && editing?.soldDate && Math.abs(payoutOf(editing) - got) < .005;
+  const owner = $('#f_owner').value.trim(), paid = !!owner && sold && $('#f_paid').checked;
   const obj = clean({id: editing?.id || uid(), sku, title: $('#f_title').value.trim(), category: $('#f_cat').value.trim(), source: $('#f_src').value.trim(),
     bin: binOf($('#f_bin').value),
+    owner, cut: owner ? Math.min(100, Math.max(0, n($('#f_cut').value))) : null, paidOut: paid ? editing?.paidOut || ymd(today()) : null,
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
     soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got,
     soldPrice: keep ? editing.soldPrice : null, fees: keep ? editing.fees : null, ship: keep ? editing.ship : null,
@@ -384,7 +479,7 @@ $('#itemForm').addEventListener('submit', async e => {
   if (!prev) lastBin = obj.bin || ''; // the next new item starts in the same bin
   $('#itemDlg').close();
   await put('items', obj);
-  if (sold && !prev?.soldDate) toast('Sold · ' + money(profitOf(obj)) + ' profit', prev ? () => put('items', prev) : null);
+  if (sold && !prev?.soldDate) toast('Sold · ' + money(profitOf(obj)) + ' profit' + (owner && !paid && theirsOf(obj) > .004 ? ' · you owe ' + owner + ' ' + money(theirsOf(obj)) : ''), prev ? () => put('items', prev) : null);
   else toast(prev ? 'Saved' : 'Added ' + obj.sku, prev ? () => put('items', prev) : () => del('items', obj.id));
   if (!prev) setTimeout(() => openLabel(obj), 150);
 });
@@ -467,8 +562,9 @@ $('#restoreInput').addEventListener('change', async e => {
 $('#exportBtn').addEventListener('click', () => {
   if (empty) { toast('Nothing to export yet.'); return; }
   const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ['sku','bin','title','category','source','boughtDate','cost','listPrice','soldDate','received','profit','notes'];
-  const rows = [head.join(',')].concat(items.map(i => head.map(h => h === 'profit' ? (i.soldDate ? profitOf(i).toFixed(2) : '') : h === 'received' ? (i.soldDate ? payoutOf(i).toFixed(2) : '') : c(i[h])).join(',')));
+  const head = ['sku','bin','title','category','source','owner','yourCutPct','boughtDate','cost','listPrice','soldDate','received','yourShare','theirShare','paidToOwner','profit','notes'];
+  const calc = {profit: profitOf, received: payoutOf, yourShare: shareOf, theirShare: theirsOf};
+  const rows = [head.join(',')].concat(items.map(i => head.map(h => calc[h] ? (i.soldDate ? calc[h](i).toFixed(2) : '') : h === 'yourCutPct' ? (ownerOf(i) ? cutOf(i) : '') : h === 'paidToOwner' ? c(i.paidOut) : c(i[h])).join(',')));
   const sh = ['date','category','desc','amount'], srows = [sh.join(',')].concat(supplies.map(s => sh.map(h => c(s[h])).join(',')));
   download('inventory-' + ymd(today()) + '.csv', rows.join('\n'), 'text/csv');
   setTimeout(() => download('supplies-' + ymd(today()) + '.csv', srows.join('\n'), 'text/csv'), 400);
@@ -687,6 +783,9 @@ document.addEventListener('click', e => {
   else if (b.dataset.f) { filter = b.dataset.f; limit = 100; try { localStorage.setItem('rl_filter', filter); } catch (x) {} renderTable(); }
   else if (b.hasAttribute('data-showstale')) { filter = 'stale'; renderTable(); $('#inventory').scrollIntoView(); }
   else if (b.id === 'moreBtn') { limit += 100; renderTable(); }
+  else if (b.dataset.payowner) { if (demo) toast(SAMPLE_MSG); else payOwner(b.dataset.payowner); }
+  else if (b.dataset.stmt) statement(b.dataset.stmt);
+  else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = 100; renderTable(); $('#inventory').scrollIntoView(); }
 });
 $('#demoBtn').addEventListener('click', () => { showSample = !showSample; try { localStorage.setItem('rl_sample', showSample ? '1' : '0'); } catch (x) {} apply(); });
 $('#addItem').addEventListener('click', () => openItem());

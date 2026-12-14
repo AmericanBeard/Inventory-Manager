@@ -11,6 +11,7 @@ It installs like an app, works offline, and **keeps your data on your own comput
 - **Logs what you sell with one number:** what you actually received after fees and shipping. Profit is that minus what you paid. Works the same for eBay, Facebook Marketplace or cash.
 - **Tracks supplies and fees:** mailers, boxes, tape, labels and monthly fees like an eBay Store subscription are subtracted from your profit.
 - **Shows money received and net profit** for today, this week, month, quarter or year, compared with the period before.
+- **Tracks items you sell for other people** (family or consignment): who it belongs to, your cut, what you owe them and what you've paid. Their share never counts as your profit.
 - **Flags stale stock:** items unsold past a cutoff you choose (60 days by default), and how much money is tied up in them.
 - **Prints barcode labels:** print a 2.25 × 1.25 in label for each item. Scan it with any USB or Bluetooth barcode scanner to pull the item up and mark it sold.
 - **Exports CSV** for Excel or Google Sheets, and does full **backup and restore**.
@@ -44,6 +45,15 @@ The item form shows the exact text to paste into the eBay listing's **Custom lab
 - The importer reads `IT-0042` from the label to match the sale, even if the item has since moved bins.
 - Older listings labelled only `A1` still work: the importer suggests items in that bin with a similar title.
 - Type a bin (like `a1`) in the search box to see everything in it. Printed labels show the bin in a black tag.
+
+## Selling for someone else or on consignment
+
+When an item isn't yours, open it and fill in **Belongs to** (their name) and **Your cut** as a percent of what you receive. Use 0% when you hand over all the money, or your agreed split for consignment, such as 30%. "What you paid" is usually $0.
+
+- When it sells, the form shows their share and your profit. Tick **I've paid them** once you've handed it over.
+- The **Selling for others** section shows each person: what you're holding for them and for how long, what sold, your profit, what you owe and what you've paid this year. **Mark paid** settles everything owed at once.
+- **Statement** downloads a CSV of every item for that person, with dates, the amount received, your share, their share and the date you paid them. Keep these with your tax records. eBay reports the full sale amount, including money you passed on, so they help show which part was your income. Ask a tax preparer how to report it.
+- Type a person's name in the search box to see only their items.
 
 ## Import your eBay sales
 

@@ -104,6 +104,14 @@ td.r,th.r{text-align:right}
 .pill.o{background:light-dark(#fff1cc,#3a2e0a);color:light-dark(#8a5d00,#ffcd57)}
 .pill.x{background:light-dark(#ffe0de,#3d1515);color:var(--red)}
 .pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}
+.pill.own{font-size:12px;padding:1px 8px;margin-left:4px;vertical-align:1px;background:light-dark(#e6eeff,#18264a);color:var(--blueink)}
+td.r small{display:block;font-size:12px;font-weight:600}
+.owe{color:light-dark(#8a5d00,#ffcd57);font-weight:700}
+.person .dh{align-items:center}
+.prow{display:flex;justify-content:space-between;gap:10px;font-size:15px;border-bottom:1px solid var(--line, rgba(127,127,127,.18));padding-bottom:6px}
+.prow b{font-weight:700}
+.owedline{font-size:16px!important}
+.owedline .owe{font-size:20px}
 .racts{display:flex;gap:6px;justify-content:flex-end}
 .more{margin-top:12px;text-align:center}
 
