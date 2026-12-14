@@ -185,6 +185,9 @@
   <form id="itemForm" method="dialog">
     <div class="dh"><h3 id="itemTitle">Item bought</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <label>What is it<input id="f_title" required placeholder="Nike Air Max 90, size 10"></label>
+    <div class="photos" id="f_photos" aria-label="Photos"></div>
+    <input type="file" id="phCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="phPick" accept="image/*" multiple hidden>
     <div class="g2">
       <label>Category<input id="f_cat" list="cats" placeholder="Sneakers"></label>
       <label>Where you got it<input id="f_src" list="srcs" placeholder="Goodwill"></label>
@@ -258,6 +261,15 @@
     <div class="calc" id="lotSum"></div>
     <div class="ilist" id="lotPrev"></div>
     <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delLot">Delete lot</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="lotSave">Save</button></div></div>
+  </form>
+</dialog>
+
+<!-- photo viewer -->
+<dialog id="photoDlg" class="viewer" aria-label="Photo">
+  <form method="dialog">
+    <div class="dh"><span class="mute" id="pvCount"></span><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <img id="pv" alt="">
+    <div class="dfoot"><div><button class="btn" type="button" id="pvPrev">‹ Previous</button></div><div><button class="btn" type="button" id="pvNext">Next ›</button></div></div>
   </form>
 </dialog>
 

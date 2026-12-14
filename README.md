@@ -11,6 +11,7 @@ It installs like an app, works offline, and **keeps your data on your own comput
 - **Logs what you sell with one number:** what you actually received after fees and shipping. Profit is that minus what you paid. Works the same for eBay, Facebook Marketplace or cash.
 - **Tracks supplies and fees:** mailers, boxes, tape, labels and monthly fees like an eBay Store subscription are subtracted from your profit.
 - **Shows money received and net profit** for today, this week, month, quarter or year, compared with the period before.
+- **Photos on each item:** on a phone, tap **Camera** or **Library** in the item form. On a computer, click **Add photos**, or drag or paste images in. Photos are shrunk to about 1600 px so they take little space, show as thumbnails in the item list, and open full size when tapped. They're stored in the app on that device and included in **Download backup**, but not in the linked data file.
 - **Handles bulk lots:** pay one price for a pile of items and the cost is split across them, evenly or by rough value.
 - **Tracks items you sell for other people** (family or consignment): who it belongs to, your cut, what you owe them and what you've paid. Their share never counts as your profit.
 - **Flags stale stock:** items unsold past a cutoff you choose (60 days by default), and how much money is tied up in them.

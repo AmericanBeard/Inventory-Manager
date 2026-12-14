@@ -237,13 +237,14 @@ function renderTable() {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
     const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
     return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="Bin">' + esc(i.bin) + '</span>' : '') + '</td>'
-      + '<td class="ttl">' + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
+      + '<td class="ttl">' + (i.photos?.length ? '<img class="tthumb" data-thumb="' + esc(i.photos[0]) + '" data-view="' + esc(i.id) + '" alt="" title="' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '">' : '') + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
       + '<td class="r num">' + (sold ? money(payoutOf(i)) + (ownerOf(i) ? '<small class="' + (i.paidOut ? 'mute' : 'owe') + '">' + money(theirsOf(i)) + (i.paidOut ? ' paid' : ' owed') + '</small>' : '') : i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td>'
       + '<td class="r num">' + (sold ? '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + money(p) + '</span>' : '') + '</td>'
       + '<td><div class="racts">' + (sold ? '' : '<button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Sold</button>') + '<button class="btn sm ghost" type="button" data-edit="' + esc(i.id) + '">Edit</button></div></td></tr>';
   }).join('');
+  fillThumbs($('#tbody'));
   $('#more').innerHTML = list.length > limit ? '<button class="btn" type="button" id="moreBtn">Show ' + Math.min(100, list.length - limit) + ' more</button>' : '';
 }
 
@@ -451,6 +452,7 @@ function openItem(it, sell) {
   $('#f_sdate').value = it?.soldDate || ''; $('#f_got').value = it?.soldDate ? payoutOf(it) : '';
   $('#f_owner').value = it?.owner || ''; $('#f_cut').value = ownerOf(it || {}) ? cutOf(it) : ''; $('#f_paid').checked = !!it?.paidOut;
   ownerChanged(false);
+  dlgPhotos = [...(it?.photos || [])]; phBusy = 0; renderDlgPhotos();
   // Items from a bulk lot get their cost from the lot, so it can't be typed here.
   const lot = it?.lot && lotById(it.lot), cnt = lot ? lotItems(lot.id).length : 0;
   $('#lotInfo').hidden = !lot; $('#f_cost').readOnly = !!lot;
@@ -465,6 +467,7 @@ $('#f_sold').addEventListener('change', e => { setSold(e.target.checked); if (e.
 $('#itemForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (editing?.sample) { $('#itemDlg').close(); toast(SAMPLE_MSG); return; }
+  if (phBusy) { toast('Still adding photos. One moment.'); return; }
   const sold = $('#f_sold').checked, sku = $('#f_sku').value.trim().toUpperCase();
   try { code128(sku); } catch (err) { toast('SKU can only use plain letters, numbers and symbols'); $('#f_sku').focus(); return; }
   const dupe = data.items.find(i => String(i.sku).toUpperCase() === sku && (!editing || i.id !== editing.id));
@@ -476,7 +479,7 @@ $('#itemForm').addEventListener('submit', async e => {
   const owner = $('#f_owner').value.trim(), paid = !!owner && sold && $('#f_paid').checked;
   const obj = clean({id: editing?.id || uid(), sku, title: $('#f_title').value.trim(), category: $('#f_cat').value.trim(), source: $('#f_src').value.trim(),
     bin: binOf($('#f_bin').value),
-    lot: editing?.lot, est: editing?.est,
+    lot: editing?.lot, est: editing?.est, photos: dlgPhotos.length ? [...dlgPhotos] : null,
     owner, cut: owner ?Math.min(100, Math.max(0, n($('#f_cut').value))) : null, paidOut: paid ? editing?.paidOut || ymd(today()) : null,
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
     soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got,
@@ -505,6 +508,96 @@ $('#delItem').addEventListener('click', async () => {
   await del('items', it.id); toast('Deleted ' + it.title, () => put('items', it));
 });
 $('#labelFromItem').addEventListener('click', () => { const it = editing; $('#itemDlg').close(); if (it) openLabel(it); });
+
+/* ---------- photos ---------- */
+// Photos are shrunk on the device (about 1600px, ~200 KB) and kept in this browser's storage, not in the data file.
+// Each has a full-size copy ("photo:<id>") and a small thumbnail ("thumb:<id>"); items list the ids in item.photos.
+let dlgPhotos = [], phBusy = 0, bootOK = false;
+const thumbCache = new Map(), touch = matchMedia('(pointer: coarse)').matches;
+async function shrink(blob, max, q) {
+  let src, url;
+  try { src = await createImageBitmap(blob, {imageOrientation: 'from-image'}); }
+  catch (e) { url = URL.createObjectURL(blob); src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('bad image')); im.src = url; }); }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  if (url) URL.revokeObjectURL(url); if (src.close) src.close();
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), 'image/jpeg', q));
+}
+async function storePhoto(blob, id) {
+  id = id || uid();
+  const full = await shrink(blob, 1600, .82), th = await shrink(full, 320, .75);
+  await kvSet('photo:' + id, full); await kvSet('thumb:' + id, th);
+  thumbCache.set(id, URL.createObjectURL(th));
+  return id;
+}
+async function thumbUrl(id) {
+  if (thumbCache.has(id)) return thumbCache.get(id);
+  const b = await kvGet('thumb:' + id).catch(() => null); if (!b) return '';
+  const u = URL.createObjectURL(b); thumbCache.set(id, u); return u;
+}
+function fillThumbs(root) { root.querySelectorAll('img[data-thumb]').forEach(img => thumbUrl(img.dataset.thumb).then(u => { if (u) img.src = u; else img.remove(); })); }
+const CAM = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const PIC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
+function renderDlgPhotos() {
+  const el = $('#f_photos');
+  el.innerHTML = dlgPhotos.map((id, k) => '<div class="ph"><img data-thumb="' + esc(id) + '" data-pview="' + k + '" alt="Photo ' + (k + 1) + '"><button type="button" class="phdel" data-phdel="' + esc(id) + '" aria-label="Remove photo">×</button></div>').join('')
+    + (touch ? '<button type="button" class="phadd" id="phCamBtn">' + CAM + 'Camera</button><button type="button" class="phadd" id="phPickBtn">' + PIC + 'Library</button>'
+             : '<button type="button" class="phadd" id="phPickBtn">' + PIC + 'Add photos</button>')
+    + (phBusy ? '<span class="phbusy mute">Adding ' + phBusy + '…</span>' : '');
+  fillThumbs(el);
+}
+async function addPhotos(files) {
+  files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name));
+  if (!files.length) return;
+  const forItem = editing?.id ?? 'new';
+  phBusy += files.length; renderDlgPhotos();
+  let bad = 0;
+  for (const f of files) {
+    try { const id = await storePhoto(f); if ((editing?.id ?? 'new') === forItem && $('#itemDlg').open) dlgPhotos.push(id); }
+    catch (e) { bad++; }
+    phBusy--; renderDlgPhotos();
+  }
+  if (bad) toast(bad === 1 ? 'That photo couldn’t be read. Try a JPG or PNG.' : bad + ' photos couldn’t be read. Try JPG or PNG.');
+}
+$('#f_photos').addEventListener('click', e => {
+  const b = e.target.closest('button, img'); if (!b) return;
+  if (b.id === 'phCamBtn') $('#phCam').click();
+  else if (b.id === 'phPickBtn') $('#phPick').click();
+  else if (b.dataset.phdel) { dlgPhotos = dlgPhotos.filter(x => x !== b.dataset.phdel); renderDlgPhotos(); }
+  else if (b.dataset.pview) viewPhotos(dlgPhotos, +b.dataset.pview);
+});
+['#phCam', '#phPick'].forEach(s => $(s).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addPhotos(f); }));
+// Paste or drop photos straight onto the item form on a computer.
+$('#itemDlg').addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+$('#itemDlg').addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); addPhotos(e.dataTransfer.files); } });
+$('#itemDlg').addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); addPhotos(f); } });
+let pvList = [], pvAt = 0, pvUrl = null;
+async function showPv() {
+  const id = pvList[pvAt], b = await kvGet('photo:' + id).catch(() => null);
+  if (pvUrl) URL.revokeObjectURL(pvUrl);
+  pvUrl = b ? URL.createObjectURL(b) : await thumbUrl(id);
+  $('#pv').src = pvUrl || '';
+  $('#pvCount').textContent = pvList.length > 1 ? 'Photo ' + (pvAt + 1) + ' of ' + pvList.length : '';
+  $('#pvPrev').hidden = $('#pvNext').hidden = pvList.length < 2;
+}
+function viewPhotos(list, at) { if (!list?.length) return; pvList = list; pvAt = at || 0; showPv(); if (!$('#photoDlg').open) $('#photoDlg').showModal(); }
+$('#pvPrev').addEventListener('click', () => { pvAt = (pvAt - 1 + pvList.length) % pvList.length; showPv(); });
+$('#pvNext').addEventListener('click', () => { pvAt = (pvAt + 1) % pvList.length; showPv(); });
+$('#photoDlg').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('#pvPrev').click(); if (e.key === 'ArrowRight') $('#pvNext').click(); });
+let pvX = null;
+$('#pv').addEventListener('touchstart', e => { pvX = e.touches[0].clientX; }, {passive: true});
+$('#pv').addEventListener('touchend', e => { if (pvX == null || pvList.length < 2) return; const dx = e.changedTouches[0].clientX - pvX; pvX = null; if (Math.abs(dx) > 40) (dx < 0 ? $('#pvNext') : $('#pvPrev')).click(); });
+// Clear out photos no item uses any more (removed, or from items that were deleted). Runs once at start-up.
+async function gcPhotos() {
+  try {
+    const d = await idb(), keys = await new Promise(res => { const r = d.transaction('kv').objectStore('kv').getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => res([]); });
+    if (!bootOK || phBusy) return;
+    const used = new Set([...data.items.flatMap(i => i.photos || []), ...dlgPhotos]);
+    for (const k of keys) { const m = String(k).match(/^(photo|thumb):(.+)$/); if (m && !used.has(m[2])) await kvDel(k); }
+  } catch (e) {}
+}
+const blobToData = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(b); });
 
 /* ---------- bulk lots: one price, many items ---------- */
 // Split a total (in dollars) by weights, in whole cents, so the pieces always add up to the total exactly.
@@ -671,16 +764,23 @@ $('#printList').addEventListener('click', async () => {
 /* ---------- backup, restore, export ---------- */
 $('#backupBtn').addEventListener('click', async () => {
   if (empty) { toast('Nothing to back up yet.'); return; }
+  // Photos only live in this browser, so the backup carries a copy of each one.
+  const ids = [...new Set(data.items.flatMap(i => i.photos || []))], photos = {};
+  if (ids.length) toast('Packing ' + ids.length + ' photo' + (ids.length === 1 ? '' : 's') + ' into the backup…');
+  for (const id of ids) { const b = await kvGet('photo:' + id).catch(() => null); if (b) photos[id] = await blobToData(b); }
   data.lastBackup = nowISO();
-  download('resale-ledger-backup-' + ymd(today()) + '.json', JSON.stringify(data, null, 1), 'application/json');
-  await save(); toast('Backup downloaded');
+  download('resale-ledger-backup-' + ymd(today()) + '.json', JSON.stringify(ids.length ? {...data, photos} : data, null, 1), 'application/json');
+  await save(); toast('Backup downloaded' + (ids.length ? ' with ' + Object.keys(photos).length + ' photos' : ''));
 });
 $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
 $('#restoreInput').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  let d; try { d = validate(JSON.parse(await f.text())); } catch (err) { toast(err.message || 'That file couldn’t be read'); return; }
-  const msg = 'This replaces everything here with the backup: ' + d.items.length + ' items and ' + d.supplies.length + ' supply costs.' + (empty ? '' : ' Your current data (' + data.items.length + ' items) will be replaced.');
+  let d, raw; try { raw = JSON.parse(await f.text()); d = validate(raw); } catch (err) { toast(err.message || 'That file couldn’t be read'); return; }
+  const pics = raw.photos && typeof raw.photos === 'object' ? Object.entries(raw.photos) : [];
+  const msg = 'This replaces everything here with the backup: ' + d.items.length + ' items' + (pics.length ? ', ' + pics.length + ' photos' : '') + ' and ' + d.supplies.length + ' supply costs.' + (empty ? '' : ' Your current data (' + data.items.length + ' items) will be replaced.');
   if (!(await ask('Restore this backup?', msg, 'Restore'))) return;
+  if (pics.length) toast('Restoring ' + pics.length + ' photos…');
+  for (const [id, url] of pics) { try { if (/^data:image\//.test(url)) await storePhoto(await (await fetch(url)).blob(), id); } catch (e) {} }
   const before = data; data = d; await save();
   toast('Backup restored', before.items.length || before.supplies.length ? () => { data = before; save(); } : null);
 });
@@ -897,6 +997,8 @@ drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('
 
 /* ---------- clicks, search and scanning ---------- */
 document.addEventListener('click', e => {
+  const v = e.target.closest('img[data-view]');
+  if (v) { const it = items.find(i => i.id === v.dataset.view); if (it) viewPhotos(it.photos, 0); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-close')) { b.closest('dialog').close(); return; }
   const byId = id => items.find(i => i.id === id);
@@ -958,9 +1060,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         if (!fileOK) showNotice('Reconnect to your data file “' + h.name + '” so changes save there too.', 'Reconnect', reconnectFile);
       }
     }
+    bootOK = true;
   } catch (e) {
     showNotice('This browser is blocking storage, so changes won’t be kept. Try opening the app in Chrome or Edge.', 'Got it', hideNotice);
   }
   apply();
+  setTimeout(gcPhotos, 4000);
 })();
 }
