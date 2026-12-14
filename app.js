@@ -816,9 +816,10 @@ $('#openFile').addEventListener('click', async () => {
 
 /* ---------- settings ---------- */
 // Light/dark is a choice per device (phone and PC can differ), so it lives in localStorage, not the data file.
-function getTheme() { try { return localStorage.getItem('theme') || 'auto'; } catch { return 'auto'; } }
+// Light is the default; "auto" follows the device's dark mode.
+function getTheme() { try { return localStorage.getItem('theme') || 'light'; } catch { return 'light'; } }
 function setTheme(t) {
-  try { t === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', t); } catch {}
+  try { t === 'light' ? localStorage.removeItem('theme') : localStorage.setItem('theme', t); } catch {}
   if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
   for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = t === 'auto' ? (m.media.includes('dark') ? '#14161d' : '#fbfaf7') : t === 'dark' ? '#14161d' : '#fbfaf7';
 }
