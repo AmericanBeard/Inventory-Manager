@@ -8,9 +8,9 @@ It installs like an app, works offline, and **keeps your data on your own comput
 ## What it does
 
 - **Logs what you buy:** item, category, where you got it, date and what you paid. Each item gets a SKU.
-- **Logs what you sell:** sale price, selling fees (filled in automatically) and shipping, so you see true profit per item.
-- **Tracks supply costs:** mailers, boxes, tape, labels and subscriptions are subtracted from your profit.
-- **Shows sales and net profit** for today, this week, month, quarter or year, compared with the period before.
+- **Logs what you sell with one number:** what you actually received after fees and shipping. Profit is that minus what you paid. Works the same for eBay, Facebook Marketplace or cash.
+- **Tracks supplies and fees:** mailers, boxes, tape, labels and monthly fees like an eBay Store subscription are subtracted from your profit.
+- **Shows money received and net profit** for today, this week, month, quarter or year, compared with the period before.
 - **Flags stale stock:** items unsold past a cutoff you choose (60 days by default), and how much money is tied up in them.
 - **Prints barcode labels:** print a 2.25 × 1.25 in label for each item. Scan it with any USB or Bluetooth barcode scanner to pull the item up and mark it sold.
 - **Exports CSV** for Excel or Google Sheets, and does full **backup and restore**.
@@ -53,7 +53,7 @@ Instead of typing in each sale, load eBay's report and the app fills in the real
 2. In the app, click **Import eBay sales…** (under *Your data*, or above the item table) and choose the file.
 3. Check the preview, then click **Import**.
 
-Each sale is matched to your item by SKU, so **put the app's SKU in the eBay listing's *Custom label (SKU)* field** when you list. The app records the sale date and price, eBay's fees (including Promoted Listings), any shipping label bought on eBay and your exact payout. Sales with no matching SKU are listed so you can pick the item, add it as new or skip it. Importing the same report twice is safe: sales already imported are skipped.
+Each sale is matched to your item by SKU, so **put the app's SKU in the eBay listing's *Custom label (SKU)* field** when you list. The app records the sale date and your exact payout: what's left after eBay's fees (with your Store discount), Promoted Listings and any shipping label bought on eBay. Sales with no matching SKU are listed so you can pick the item, add it as new or skip it. Importing the same report twice is safe: sales already imported are skipped.
 
 ## Barcode scanning
 
@@ -80,7 +80,7 @@ Everything is plain HTML, CSS and JavaScript. There's no build step and nothing 
 
 Common tweaks:
 
-- **Fee rate, stale cutoff, SKU prefix:** no code needed. Use **Settings** in the app.
+- **Stale cutoff, SKU prefix:** no code needed. Use **Settings** in the app.
 - **Supply categories:** edit `SUPCATS` near the top of `app.js`.
 - **Label size:** change `@page{size:2.25in 1.25in}` and `.plabel` at the bottom of `styles.css`, plus `width`/`height` in `labelMarkup()` in `app.js`.
 - **After any change**, bump `VERSION` in `sw.js` (for example `v1` → `v2`) so installed copies update.

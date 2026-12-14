@@ -117,12 +117,14 @@ const BUCKETS = {day:14, week:12, month:12, quarter:8, year:5};
 const UNITS = {day:'days', week:'weeks', month:'months', quarter:'quarters', year:'years'};
 const blabel = (d, p) => p === 'day' || p === 'week' ? short(d) : p === 'month' ? MON[d.getMonth()] : p === 'quarter' ? 'Q' + (Math.floor(d.getMonth() / 3) + 1) + " '" + String(d.getFullYear()).slice(2) : String(d.getFullYear());
 
-const profitOf = it => n(it.soldPrice) - n(it.cost) - n(it.fees) - n(it.ship);
+// What you actually received for a sale. Older records without a payout work it out from price, fees and shipping.
+const payoutOf = it => it.payout != null ? n(it.payout) : n(it.soldPrice) - n(it.fees) - n(it.ship);
+const profitOf = it => payoutOf(it) - n(it.cost);
 function metrics(a, b) {
   const inR = s => { const d = parse(s); return d && d >= a && d < b; };
   const sold = items.filter(i => i.soldDate && inR(i.soldDate));
   const sup = supplies.filter(s => inR(s.date)).reduce((t, s) => t + n(s.amount), 0);
-  const rev = sold.reduce((t, i) => t + n(i.soldPrice), 0);
+  const rev = sold.reduce((t, i) => t + payoutOf(i), 0);
   const gross = sold.reduce((t, i) => t + profitOf(i), 0);
   const bought = items.filter(i => inR(i.boughtDate)).reduce((t, i) => t + n(i.cost), 0);
   const dts = sold.map(i => ddiff(parse(i.boughtDate), parse(i.soldDate))).filter(x => x >= 0);
@@ -142,17 +144,17 @@ function renderHero() {
   const m = metrics(s, e), pm = metrics(ps, s);
   $('#headline').textContent = money0(m.net) + ' net profit ' + NAMES[period][0];
   $('#sub').textContent = m.count
-    ? 'From ' + money(m.rev) + ' in sales across ' + m.count + ' item' + (m.count === 1 ? '' : 's') + ', after what you paid, selling fees, shipping and ' + money(m.sup) + ' of supplies.'
-    : 'No sales logged ' + NAMES[period][0] + ' yet.' + (m.sup ? ' Supplies so far: ' + money(m.sup) + '.' : '');
+    ? 'You received ' + money(m.rev) + ' for ' + m.count + ' item' + (m.count === 1 ? '' : 's') + '. Profit is that minus what you paid for them and ' + money(m.sup) + ' of supplies and fees.'
+    : 'No sales logged ' + NAMES[period][0] + ' yet.' + (m.sup ? ' Supplies and fees so far: ' + money(m.sup) + '.' : '');
   const k = [
-    ['Sales', money0(m.rev), chg(m.rev, pm.rev)],
+    ['Money received', money0(m.rev), chg(m.rev, pm.rev)],
     ['Items sold', m.count, chg(m.count, pm.count)],
     ['Profit margin', m.margin == null ? '—' : (m.margin * 100).toFixed(0) + '%', ''],
     ['Avg days to sell', m.avg == null ? '—' : Math.round(m.avg), chg(m.avg, pm.avg, true)],
     ['Spent on inventory', money0(m.bought), ''],
-    ['Supplies', money0(m.sup), '']];
+    ['Supplies & fees', money0(m.sup), '']];
   $('#kpis').innerHTML = k.map(x => '<div class="kpi"><span class="mute">' + x[0] + '</span><b class="num">' + x[1] + '</b>' + x[2] + '</div>').join('');
-  $('#chartcap').textContent = 'Sales (pale) and net profit (solid), last ' + BUCKETS[period] + ' ' + UNITS[period];
+  $('#chartcap').textContent = 'Money received (pale) and net profit (solid), last ' + BUCKETS[period] + ' ' + UNITS[period];
   drawChart();
 }
 function drawChart() {
@@ -168,7 +170,7 @@ function drawChart() {
   let h = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="rgba(255,255,255,' + (t === 0 ? .45 : .15) + ')"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + tl(t) + '</text>').join('');
   bs.forEach((b, i) => {
     const x = L + i * bw + gap / 2, w = bw - gap, last = i === N - 1;
-    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="4" fill="rgba(255,255,255,.28)"><title>' + esc(blabel(b.a, period)) + ': sales ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
+    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="4" fill="rgba(255,255,255,.28)"><title>' + esc(blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
     const py = b.net >= 0 ? y(b.net) : y(0), ph = Math.abs(y(b.net) - y(0));
     h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="3" fill="' + (last ? '#ffb400' : b.net < 0 ? '#ffb3ad' : '#ffffff') + '" pointer-events="none"/>';
     if ((N - 1 - i) % every === 0) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (last ? ' style="fill:#fff;font-weight:700"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
@@ -223,7 +225,7 @@ function renderTable() {
       + '<td class="ttl">' + esc(i.title) + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
-      + '<td class="r num">' + (sold ? money(n(i.soldPrice)) : i.listPrice ? '<span class="mute">' + money(n(i.listPrice)) + '</span>' : '') + '</td>'
+      + '<td class="r num">' + (sold ? money(payoutOf(i)) : i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td>'
       + '<td class="r num">' + (sold ? '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + money(p) + '</span>' : '') + '</td>'
       + '<td><div class="racts">' + (sold ? '' : '<button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Sold</button>') + '<button class="btn sm ghost" type="button" data-edit="' + esc(i.id) + '">Edit</button></div></td></tr>';
   }).join('');
@@ -235,7 +237,7 @@ function renderSupplies() {
   const s = startOf(today(), period), e = add(s, period, 1);
   const inP = supplies.filter(x => { const d = parse(x.date); return d && d >= s && d < e; });
   const ys = startOf(today(), 'year'), yr = supplies.filter(x => { const d = parse(x.date); return d && d >= ys; }).reduce((t, x) => t + n(x.amount), 0);
-  $('#supcap').textContent = 'Spent on supplies ' + NAMES[period][0];
+  $('#supcap').textContent = 'Spent on supplies and fees ' + NAMES[period][0];
   $('#suptotal').textContent = money(inP.reduce((t, x) => t + n(x.amount), 0));
   $('#supyear').textContent = period === 'year' ? '' : money(yr) + ' so far this year';
   const by = SUPCATS.map(c => ({c, v: inP.filter(x => (x.category || 'Other') === c).reduce((t, x) => t + n(x.amount), 0)})).filter(x => x.v).sort((a, b) => b.v - a.v);
@@ -327,7 +329,7 @@ function ask(title, msg, yes) {
 const SAMPLE_MSG = 'That’s a sample item. Add your own to get started.';
 
 /* ---------- item dialog ---------- */
-let editing = null, feesTouched = false, lastBin = '';
+let editing = null, lastBin = '';
 function nextSku() {
   const pre = (S().prefix || 'IT-').toUpperCase(), real = data.items;
   const mx = real.reduce((m, i) => { const s = String(i.sku || ''); if (!s.startsWith(pre)) return m; const x = parseInt(s.slice(pre.length).replace(/\D/g, ''), 10); return isFinite(x) && x > m ? x : m; }, 0);
@@ -344,25 +346,22 @@ $('#copyEbay').addEventListener('click', async () => {
   catch (e) { toast('Couldn’t copy. Select the label and copy it by hand.'); }
 });
 function setSold(on) { $('#f_sold').checked = on; $('#soldFields').hidden = !on; if (on && !$('#f_sdate').value) $('#f_sdate').value = ymd(today()); calcProfit(); }
-function calcProfit() { const p = n($('#f_sprice').value) - n($('#f_cost').value) - n($('#f_fees').value) - n($('#f_ship').value); const el = $('#f_profit'); el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg'; }
-function autoFee() { if (feesTouched) return; const p = n($('#f_sprice').value); $('#f_fees').value = p ? (p * S().pct / 100 + S().fix).toFixed(2) : ''; calcProfit(); }
+function calcProfit() { const p = n($('#f_got').value) - n($('#f_cost').value); const el = $('#f_profit'); el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg'; }
 function openItem(it, sell) {
-  editing = it || null; feesTouched = !!(it && it.fees);
+  editing = it || null;
   $('#itemTitle').textContent = it ? (sell ? 'Mark as sold' : 'Edit item') : 'Item bought';
   $('#f_title').value = it?.title || ''; $('#f_cat').value = it?.category || ''; $('#f_src').value = it?.source || '';
   $('#f_bought').value = it?.boughtDate || ymd(today()); $('#f_cost').value = it?.cost ?? ''; $('#f_list').value = it?.listPrice ?? '';
   $('#f_sku').value = it?.sku || nextSku(); $('#f_notes').value = it?.notes || '';
   $('#f_bin').value = it?.bin || (it ? '' : lastBin); showEbay();
-  $('#f_sdate').value = it?.soldDate || ''; $('#f_sprice').value = it?.soldPrice ?? (sell && it?.listPrice ? it.listPrice : ''); $('#f_fees').value = it?.fees ?? ''; $('#f_ship').value = it?.ship ?? '';
+  $('#f_sdate').value = it?.soldDate || ''; $('#f_got').value = it?.soldDate ? payoutOf(it) : '';
   $('#delItem').hidden = !it; $('#labelFromItem').hidden = !it;
-  setSold(!!it?.soldDate || !!sell); if (sell) autoFee();
+  setSold(!!it?.soldDate || !!sell);
   $('#itemDlg').showModal();
-  setTimeout(() => (sell ? $('#f_sprice') : $('#f_title')).focus(), 30);
+  setTimeout(() => (sell ? $('#f_got') : $('#f_title')).focus(), 30);
 }
-$('#f_sold').addEventListener('change', e => { setSold(e.target.checked); if (e.target.checked) autoFee(); });
-$('#f_sprice').addEventListener('input', () => { autoFee(); calcProfit(); });
-$('#f_fees').addEventListener('input', () => { feesTouched = true; calcProfit(); });
-['#f_ship', '#f_cost'].forEach(s => $(s).addEventListener('input', calcProfit));
+$('#f_sold').addEventListener('change', e => { setSold(e.target.checked); if (e.target.checked) setTimeout(() => $('#f_got').focus(), 0); });
+['#f_got', '#f_cost'].forEach(s => $(s).addEventListener('input', calcProfit));
 $('#itemForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (editing?.sample) { $('#itemDlg').close(); toast(SAMPLE_MSG); return; }
@@ -370,11 +369,15 @@ $('#itemForm').addEventListener('submit', async e => {
   try { code128(sku); } catch (err) { toast('SKU can only use plain letters, numbers and symbols'); $('#f_sku').focus(); return; }
   const dupe = data.items.find(i => String(i.sku).toUpperCase() === sku && (!editing || i.id !== editing.id));
   if (dupe) { toast('SKU ' + sku + ' is already used by “' + dupe.title + '”'); $('#f_sku').focus(); return; }
-  if (sold && !$('#f_sprice').value) { $('#f_sprice').focus(); toast('Enter what it sold for'); return; }
+  if (sold && !$('#f_got').value) { $('#f_got').focus(); toast('Enter what you received'); return; }
+  // Keep eBay's breakdown (from an import) only while the received amount is unchanged.
+  const got = sold ? Math.round(n($('#f_got').value) * 100) / 100 : null;
+  const keep = sold && editing?.soldDate && Math.abs(payoutOf(editing) - got) < .005;
   const obj = clean({id: editing?.id || uid(), sku, title: $('#f_title').value.trim(), category: $('#f_cat').value.trim(), source: $('#f_src').value.trim(),
     bin: binOf($('#f_bin').value),
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
-    soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, soldPrice: sold ? n($('#f_sprice').value) : null, fees: sold ? n($('#f_fees').value) : null, ship: sold ? n($('#f_ship').value) : null,
+    soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got,
+    soldPrice: keep ? editing.soldPrice : null, fees: keep ? editing.fees : null, ship: keep ? editing.ship : null,
     ebayKey: sold ? editing?.ebayKey : null, ebayOrder: sold ? editing?.ebayOrder : null,
     createdAt: editing?.createdAt || nowISO(), updatedAt: nowISO()});
   const prev = editing ? {...editing} : null;
@@ -464,8 +467,8 @@ $('#restoreInput').addEventListener('change', async e => {
 $('#exportBtn').addEventListener('click', () => {
   if (empty) { toast('Nothing to export yet.'); return; }
   const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ['sku','bin','title','category','source','boughtDate','cost','listPrice','soldDate','soldPrice','fees','ship','profit','notes'];
-  const rows = [head.join(',')].concat(items.map(i => head.map(h => h === 'profit' ? (i.soldDate ? profitOf(i).toFixed(2) : '') : c(i[h])).join(',')));
+  const head = ['sku','bin','title','category','source','boughtDate','cost','listPrice','soldDate','received','profit','notes'];
+  const rows = [head.join(',')].concat(items.map(i => head.map(h => h === 'profit' ? (i.soldDate ? profitOf(i).toFixed(2) : '') : h === 'received' ? (i.soldDate ? payoutOf(i).toFixed(2) : '') : c(i[h])).join(',')));
   const sh = ['date','category','desc','amount'], srows = [sh.join(',')].concat(supplies.map(s => sh.map(h => c(s[h])).join(',')));
   download('inventory-' + ymd(today()) + '.csv', rows.join('\n'), 'text/csv');
   setTimeout(() => download('supplies-' + ymd(today()) + '.csv', srows.join('\n'), 'text/csv'), 400);
@@ -491,10 +494,10 @@ $('#openFile').addEventListener('click', async () => {
 });
 
 /* ---------- settings ---------- */
-$('#settingsBtn').addEventListener('click', () => { $('#t_stale').value = S().stale; $('#t_pct').value = S().pct; $('#t_fix').value = S().fix; $('#t_prefix').value = S().prefix; $('#setDlg').showModal(); });
+$('#settingsBtn').addEventListener('click', () => { $('#t_stale').value = S().stale; $('#t_prefix').value = S().prefix; $('#setDlg').showModal(); });
 $('#setForm').addEventListener('submit', async e => {
   e.preventDefault();
-  data.settings = {stale: Math.max(1, Math.round(n($('#t_stale').value)) || 60), pct: n($('#t_pct').value), fix: n($('#t_fix').value), prefix: ($('#t_prefix').value.trim() || 'IT-').toUpperCase()};
+  data.settings = {...S(), stale: Math.max(1, Math.round(n($('#t_stale').value)) || 60), prefix: ($('#t_prefix').value.trim() || 'IT-').toUpperCase()};
   $('#setDlg').close();
   await save(); toast('Settings saved');
 });
@@ -624,7 +627,7 @@ function renderImport() {
       + (bin.length ? '<optgroup label="' + esc('In bin ' + l.bin) + '">' + bin.map(o).join('') + '</optgroup>' : '')
       + (rest.length ? '<optgroup label="Your items in stock">' + rest.map(o).join('') + '</optgroup>' : '');
   };
-  const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'Label ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'sold ' + money(l.price), 'payout ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';
+  const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'Label ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'you got ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';
   const byId = id => data.items.find(i => i.id === id);
   $('#impPreview').innerHTML =
     '<div class="isum"><div><b>' + m.length + '</b><span>matched by SKU</span></div><div><b>' + a.length + '</b><span>need you to pick</span></div><div><b>' + d.length + '</b><span>already imported</span></div><div><b class="num">' + money0(pay) + '</b><span>payout to import</span></div></div>'
@@ -643,7 +646,7 @@ async function applyImport() {
   data.imports = data.imports || [];
   for (const l of impLines) {
     if (l.status === 'done' || !l.target) continue;
-    const sold = {soldDate: l.date || ymd(today()), soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, updatedAt: nowISO()};
+    const sold = {soldDate: l.date || ymd(today()), payout: l.payout, soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, updatedAt: nowISO()};
     if (l.target === 'new') {
       const taken = l.skuGuess && data.items.some(i => String(i.sku).toUpperCase() === l.skuGuess);
       data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), cost: 0, notes: 'Imported from eBay. Add what you paid and the date you bought it.', createdAt: nowISO(), ...sold}));

@@ -51,7 +51,7 @@
         <div class="kpis" id="kpis"></div>
       </div>
       <div class="chartbox">
-        <p class="mute" id="chartcap">Sales (pale) and net profit (solid)</p>
+        <p class="mute" id="chartcap">Money received (pale) and net profit (solid)</p>
         <svg id="chart" role="img" aria-label="Sales and profit chart"></svg>
       </div>
     </div>
@@ -96,7 +96,7 @@
     </div>
     <div class="tablewrap">
       <table class="stack" id="tbl">
-        <thead><tr><th>SKU</th><th>Item</th><th>Bought</th><th class="r">Cost</th><th>Status</th><th class="r">Price</th><th class="r">Profit</th><th class="r">Actions</th></tr></thead>
+        <thead><tr><th>SKU</th><th>Item</th><th>Bought</th><th class="r">Cost</th><th>Status</th><th class="r">Received</th><th class="r">Profit</th><th class="r">Actions</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -106,7 +106,7 @@
 
 <section class="band" id="supplies" aria-labelledby="sh">
   <div class="wrap">
-    <h2 id="sh">Supply costs</h2>
+    <h2 id="sh">Supplies and fees</h2>
     <div class="supgrid">
       <div>
         <p class="mute" id="supcap">Spent on supplies this month</p>
@@ -195,13 +195,10 @@
       <label class="toggle"><input type="checkbox" id="f_sold"> It sold</label>
       <div id="soldFields" hidden>
         <div class="g2">
+          <label>What you received<input id="f_got" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label>Date sold<input id="f_sdate" type="date"></label>
-          <label>Sold for<input id="f_sprice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
         </div>
-        <div class="g2">
-          <label>Selling fees<input id="f_fees" type="number" step="0.01" min="0" inputmode="decimal" placeholder="auto"></label>
-          <label>Shipping you paid<input id="f_ship" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
-        </div>
+        <p class="mute" style="font-size:14px">The money that ended up in your pocket, after any fees and shipping. Cash sale? Just the cash.</p>
         <div class="calc"><span class="mute">Profit on this item</span><b id="f_profit">$0.00</b></div>
       </div>
     </div>
@@ -242,12 +239,8 @@
   <form id="setForm" method="dialog">
     <div class="dh"><h3 id="setTitle">Settings</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <label>Call an item stale after this many days unsold<input id="t_stale" type="number" min="1" step="1"></label>
-    <div class="g2">
-      <label>Selling fee percent<input id="t_pct" type="number" min="0" step="0.01"></label>
-      <label>Fixed fee per order<input id="t_fix" type="number" min="0" step="0.01"></label>
-    </div>
     <label>SKU prefix<input id="t_prefix" maxlength="8" placeholder="IT-"></label>
-    <p class="mute" style="font-size:14px">Fees fill in automatically when you enter a sale price. You can always type the exact fee from the order.</p>
+    <p class="mute" style="font-size:14px">Paying for an eBay Store or other monthly fees? Log them under Supply costs → Subscriptions &amp; fees so they come off your profit.</p>
     <div class="dfoot"><div></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></div>
   </form>
 </dialog>
