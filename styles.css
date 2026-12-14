@@ -3,7 +3,7 @@
 --bg:light-dark(#ffffff,#0e1116);--panel:light-dark(#f3f5f8,#161a22);--ink:light-dark(#0b0d10,#eef1f5);--mute:light-dark(#596270,#9aa4b2);--line:light-dark(#e2e6eb,#272d38);
 --blue:light-dark(#0a5cff,#1f4fd1);--blueink:light-dark(#0a5cff,#7ea6ff);--red:light-dark(#d8231c,#ff5a52);--amber:#ffb400;--green:light-dark(#00894d,#34c98a)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:80px}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 .band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
@@ -163,7 +163,7 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .irow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:8px 14px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--panel)}
 .irow .t{font-weight:600}
 .irow small{display:block;color:var(--mute);font-size:13px;font-weight:400}
-.irow select{min-height:40px;font-size:15px}
+.irow select{min-height:40px;font-size:16px}
 @media(max-width:600px){.irow{grid-template-columns:minmax(0,1fr)}}
 details.imatched summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .card{background:var(--panel);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start}
@@ -176,6 +176,14 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justif
 /* dialogs */
 dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(8,12,20,.55)}
+/* Phones: windows only scroll up and down, and the page behind stays put while one is open. */
+dialog{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
+dialog form>*,.g2>*,label>*{min-width:0}
+/* iPhone date boxes have a built-in minimum width that pushes the window sideways. */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input[type=date]::-webkit-datetime-edit{padding:0}
 dialog form{padding:22px;display:grid;gap:14px}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .dh h3{font-size:22px;font-weight:800}
