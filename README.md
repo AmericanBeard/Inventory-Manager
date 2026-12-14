@@ -11,6 +11,7 @@ It installs like an app, works offline, and **keeps your data on your own comput
 - **Logs what you sell with one number:** what you actually received after fees and shipping. Profit is that minus what you paid. Works the same for eBay, Facebook Marketplace or cash.
 - **Tracks supplies and fees:** mailers, boxes, tape, labels and monthly fees like an eBay Store subscription are subtracted from your profit.
 - **Shows money received and net profit** for today, this week, month, quarter or year, compared with the period before.
+- **Handles bulk lots:** pay one price for a pile of items and the cost is split across them, evenly or by rough value.
 - **Tracks items you sell for other people** (family or consignment): who it belongs to, your cut, what you owe them and what you've paid. Their share never counts as your profit.
 - **Flags stale stock:** items unsold past a cutoff you choose (60 days by default), and how much money is tied up in them.
 - **Prints barcode labels:** print a 2.25 × 1.25 in label for each item. Scan it with any USB or Bluetooth barcode scanner to pull the item up and mark it sold.
@@ -45,6 +46,24 @@ The item form shows the exact text to paste into the eBay listing's **Custom lab
 - The importer reads `IT-0042` from the label to match the sale, even if the item has since moved bins.
 - Older listings labelled only `A1` still work: the importer suggests items in that bin with a similar title.
 - Type a bin (like `a1`) in the search box to see everything in it. Printed labels show the bin in a black tag.
+
+## Bulk lots
+
+Bought a whole lot for one price, like an IT e-waste clear out for $650? Click **+ Bulk lot**, enter the total and list the items, one per line:
+
+```
+Dell Latitude 5490 laptop, 120
+Cisco 2960 switch, 40
+10x 8GB DDR4 RAM stick, 6
+Box of cables
+```
+
+- `10x` at the start makes ten of the same item.
+- **Evenly** gives every item the same cost ($650 ÷ 13 = $50 each).
+- **By estimated value** uses the number after the comma, so a laptop carries more of the cost than a stick of RAM. Lines without a value count as average.
+- Costs always add up to exactly what you paid. Each item gets its own SKU and you can print all the labels at once.
+- Found more in the box later? Open the lot (click the purple **Lot** tag on any of its items) and add them. Delete a piece of junk and its share moves to the rest. The cost is re-split across every item in the lot each time, including ones already sold.
+- The lot window shows how much of the price you've made back so far.
 
 ## Selling for someone else or on consignment
 

@@ -24,6 +24,7 @@
     </div>
     <div class="acts">
       <button class="btn blue" id="addItem" type="button">+ Item bought</button>
+      <button class="btn" id="addLot" type="button">+ Bulk lot</button>
       <button class="btn" id="addSupply" type="button">+ Supply cost</button>
       <button class="btn" id="installBtn" type="button" hidden>Install app</button>
     </div>
@@ -205,6 +206,7 @@
       <label>SKU (on the barcode)<input id="f_sku" required></label>
       <div class="ebaylbl"><span>eBay custom label</span><div><code id="f_ebay"></code><button class="btn sm" type="button" id="copyEbay">Copy</button></div></div>
     </div>
+    <div class="lotinfo" id="lotInfo" hidden><span id="lotInfoMsg"></span><button class="btn sm" type="button" id="lotInfoBtn">Open lot</button></div>
     <div class="soldbox">
       <label class="toggle"><input type="checkbox" id="f_sold"> It sold</label>
       <div id="soldFields" hidden>
@@ -225,6 +227,37 @@
       <div><button class="btn danger ghost" type="button" id="delItem">Delete</button><button class="btn ghost" type="button" id="labelFromItem">Barcode label</button></div>
       <div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>
     </div>
+  </form>
+</dialog>
+
+<!-- bulk lot dialog -->
+<dialog id="lotDlg" class="wide" aria-labelledby="lotTitle">
+  <form id="lotForm" method="dialog">
+    <div class="dh"><h3 id="lotTitle">Bulk lot</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <p class="mute" style="font-size:15px" id="lotIntro">Bought a bunch of things for one price? Enter the total and list the items. The cost is split across them for you.</p>
+    <label>Name of the lot<input id="l_name" required placeholder="IT e-waste clear out" maxlength="60"></label>
+    <div class="g2">
+      <label>Date bought<input id="l_date" type="date" required></label>
+      <label>Total you paid<input id="l_total" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></label>
+    </div>
+    <div class="g2">
+      <label>Where you got it<input id="l_src" list="srcs" placeholder="Office clear out"></label>
+      <label>Category<input id="l_cat" list="cats" placeholder="Electronics"></label>
+    </div>
+    <div class="g2">
+      <label>Bin or location<input id="l_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
+      <label>Split the cost<select id="l_split"><option value="even">Evenly</option><option value="value">By estimated value</option></select></label>
+    </div>
+    <div id="lotHave" hidden>
+      <h3 style="margin-top:4px">In this lot</h3>
+      <p class="mute" id="lotStats" style="font-size:15px;margin-top:4px"></p>
+      <div class="ilist" id="lotList"></div>
+    </div>
+    <label><span id="l_newL">Items in the lot, one per line</span><textarea id="l_new" rows="7" placeholder="Dell Latitude 5490 laptop, 120&#10;Cisco 2960 switch, 40&#10;10x 8GB DDR4 RAM stick, 6&#10;Box of cables"></textarea></label>
+    <p class="mute" style="font-size:14px">Start a line with <b>10x</b> for ten of the same thing. To split by value, add a comma and roughly what each is worth, like <b>, 120</b>. Lines without a value count as average.</p>
+    <div class="calc" id="lotSum"></div>
+    <div class="ilist" id="lotPrev"></div>
+    <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delLot">Delete lot</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="lotSave">Save</button></div></div>
   </form>
 </dialog>
 

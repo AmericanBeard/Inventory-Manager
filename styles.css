@@ -105,6 +105,12 @@ td.r,th.r{text-align:right}
 .pill.x{background:light-dark(#ffe0de,#3d1515);color:var(--red)}
 .pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}
 .pill.own{font-size:12px;padding:1px 8px;margin-left:4px;vertical-align:1px;background:light-dark(#e6eeff,#18264a);color:var(--blueink)}
+.pill.lotp{font:inherit;font-size:12px;font-weight:700;padding:1px 8px;margin-left:4px;vertical-align:1px;border:0;cursor:pointer;background:light-dark(#efe6ff,#2b1d4a);color:light-dark(#5b2bb5,#c3a6ff);min-height:0}
+.pill.lotp:hover{text-decoration:underline}
+.lotinfo{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:14px;padding:12px 14px;background:light-dark(#efe6ff,#2b1d4a);font-size:14px}
+.estin{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.estin input{min-height:38px;max-width:110px}
+.r{text-align:right}
 td.r small{display:block;font-size:12px;font-weight:600}
 .owe{color:light-dark(#8a5d00,#ffcd57);font-weight:700}
 .person .dh{align-items:center}
