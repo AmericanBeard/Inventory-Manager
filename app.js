@@ -176,14 +176,14 @@ function drawChart() {
   const bw = iw / N, gap = Math.max(3, bw * .22), every = Math.ceil(N / Math.max(1, Math.floor(iw / 58)));
   const ticks = [0, max / 2, max].concat(min < 0 ? [min] : []);
   const tl = t => Math.abs(t) >= 1000 ? (t < 0 ? '−' : '') + '$' + (Math.abs(t) / 1000).toFixed(1) + 'k' : money0(t);
-  let h = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="rgba(255,255,255,' + (t === 0 ? .45 : .15) + ')"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + tl(t) + '</text>').join('');
+  let h = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" class="' + (t === 0 ? 'g0' : 'g') + '"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + tl(t) + '</text>').join('');
   bs.forEach((b, i) => {
     const x = L + i * bw + gap / 2, w = bw - gap, last = i === N - 1;
-    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="4" fill="rgba(255,255,255,.28)"><title>' + esc(blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
+    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="4" class="rev"><title>' + esc(blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
     const py = b.net >= 0 ? y(b.net) : y(0), ph = Math.abs(y(b.net) - y(0));
-    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="3" fill="' + (last ? '#ffb400' : b.net < 0 ? '#ffb3ad' : '#ffffff') + '" pointer-events="none"/>';
-    if ((N - 1 - i) % every === 0) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (last ? ' style="fill:#fff;font-weight:700"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
-    if (last && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (w < 60 ? 'end' : 'middle') + '" style="fill:#ffb400;font-weight:700">' + money0(b.net) + '</text>';
+    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="3" class="' + (last ? 'now' : b.net < 0 ? 'neg' : 'net') + '" pointer-events="none"/>';
+    if ((N - 1 - i) % every === 0) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (last ? ' class="nowt"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
+    if (last && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (w < 60 ? 'end' : 'middle') + '" class="nowv">' + money0(b.net) + '</text>';
   });
   svg.innerHTML = h;
 }
@@ -815,11 +815,22 @@ $('#openFile').addEventListener('click', async () => {
 });
 
 /* ---------- settings ---------- */
-$('#settingsBtn').addEventListener('click', () => { $('#t_stale').value = S().stale; $('#t_prefix').value = S().prefix; $('#setDlg').showModal(); });
+// Light/dark is a choice per device (phone and PC can differ), so it lives in localStorage, not the data file.
+function getTheme() { try { return localStorage.getItem('theme') || 'auto'; } catch { return 'auto'; } }
+function setTheme(t) {
+  try { t === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', t); } catch {}
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = t === 'auto' ? (m.media.includes('dark') ? '#14161d' : '#fbfaf7') : t === 'dark' ? '#14161d' : '#fbfaf7';
+}
+setTheme(getTheme());
+$('#t_theme').addEventListener('change', e => setTheme(e.target.value));
+$('#settingsBtn').addEventListener('click', () => { $('#t_stale').value = S().stale; $('#t_prefix').value = S().prefix; $('#t_theme').value = $('#t_theme').dataset.was = getTheme(); $('#setDlg').showModal(); });
+$('#setDlg').addEventListener('close', () => { if ($('#setDlg').returnValue !== 'saved' && $('#t_theme').dataset.was) setTheme($('#t_theme').dataset.was); $('#setDlg').returnValue = ''; });
 $('#setForm').addEventListener('submit', async e => {
   e.preventDefault();
   data.settings = {...S(), stale: Math.max(1, Math.round(n($('#t_stale').value)) || 60), prefix: ($('#t_prefix').value.trim() || 'IT-').toUpperCase()};
-  $('#setDlg').close();
+  setTheme($('#t_theme').value);
+  $('#setDlg').close('saved');
   await save(); toast('Settings saved');
 });
 

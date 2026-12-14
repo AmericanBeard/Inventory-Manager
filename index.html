@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Resale Ledger</title>
 <meta name="description" content="Free inventory, profit and supply-cost tracker for online resellers. Your data stays on your computer.">
-<meta name="theme-color" content="#0a5cff">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14161d" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -314,6 +316,7 @@
     <div class="dh"><h3 id="setTitle">Settings</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <label>Call an item stale after this many days unsold<input id="t_stale" type="number" min="1" step="1"></label>
     <label>SKU prefix<input id="t_prefix" maxlength="8" placeholder="IT-"></label>
+    <label>Look<select id="t_theme"><option value="auto">Match this device (light by day, dark at night)</option><option value="light">Always light</option><option value="dark">Always dark</option></select></label>
     <p class="mute" style="font-size:14px">Paying for an eBay Store or other monthly fees? Log them under Supply costs → Subscriptions &amp; fees so they come off your profit.</p>
     <div class="dfoot"><div></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></div>
   </form>
