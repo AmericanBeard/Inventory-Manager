@@ -100,8 +100,9 @@ header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;pa
 .stat b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:800;letter-spacing:-.02em}
 .stat span{font-size:14px;color:var(--mute)}
 .stat:nth-child(1){background:var(--t-sky)}.stat:nth-child(1) b{color:var(--c-sky)}
-.stat:nth-child(2){background:var(--t-mint)}.stat:nth-child(2) b{color:var(--c-mint)}
-.stat:nth-child(3){background:var(--t-lilac)}.stat:nth-child(3) b{color:var(--c-lilac)}
+/* money tied up = caution (butter), listed value = what it could bring in (mint) */
+.stat:nth-child(2){background:var(--t-butter)}.stat:nth-child(2) b{color:var(--c-butter)}
+.stat:nth-child(3){background:var(--t-mint)}.stat:nth-child(3) b{color:var(--c-mint)}
 .stat:nth-child(4){background:var(--t-peach)}.stat:nth-child(4) b{color:var(--c-peach)}
 .stat.hot{background:var(--t-rose)}.stat.hot b{color:var(--red)}
 .rows{display:grid;gap:12px;margin-top:16px}
