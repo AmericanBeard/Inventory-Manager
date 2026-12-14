@@ -1,0 +1,8 @@
+# Never commit your own inventory data or backups
+*.json
+!manifest.webmanifest
+resale-ledger-*.json
+*.csv
+.claude/
+.DS_Store
+Thumbs.db

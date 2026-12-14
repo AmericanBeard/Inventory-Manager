@@ -1,0 +1,85 @@
+# Resale Ledger
+
+A free inventory and profit tracker for people who resell on eBay and similar marketplaces.
+It installs like an app, works offline, and **keeps your data on your own computer**. There's no account, no server and no subscription.
+
+![Resale Ledger icon](icons/icon-192.png)
+
+## What it does
+
+- **Logs what you buy:** item, category, where you got it, date and what you paid. Each item gets a SKU.
+- **Logs what you sell:** sale price, selling fees (filled in automatically) and shipping, so you see true profit per item.
+- **Tracks supply costs:** mailers, boxes, tape, labels and subscriptions are subtracted from your profit.
+- **Shows sales and net profit** for today, this week, month, quarter or year, compared with the period before.
+- **Flags stale stock:** items unsold past a cutoff you choose (60 days by default), and how much money is tied up in them.
+- **Prints barcode labels:** print a 2.25 × 1.25 in label for each item. Scan it with any USB or Bluetooth barcode scanner to pull the item up and mark it sold.
+- **Exports CSV** for Excel or Google Sheets, and does full **backup and restore**.
+
+## Install it (2 minutes)
+
+1. Open the app link in **Chrome** or **Microsoft Edge**: `https://<your-github-username>.github.io/resale-ledger/`
+2. Click the **Install** icon at the right end of the address bar, or the **Install app** button in the app.
+3. Resale Ledger now has its own window and a Start menu / Dock icon, and it works without internet.
+
+It shows sample data until you add your first item, so you can explore first.
+
+## Where your data lives
+
+Your inventory is saved **in the browser on your computer**. Nobody else can see it, including whoever made the app.
+
+Two things keep it safe:
+
+- **Save to a file** (Chrome and Edge): in *Your data*, click **Save to a file…** and pick a spot. Every change is then also written to that `.json` file. If you put it in a OneDrive, Dropbox or Google Drive folder, it's backed up automatically. On a new computer, use **Open a data file…** to pick up where you left off.
+- **Download backup**: saves a copy you can restore anytime with **Restore…**.
+
+> ⚠️ If you clear your browser's site data, or uninstall the app and choose to remove its data, anything not saved to a file or backup is gone. Link a file or download a backup regularly.
+
+## Barcode scanning
+
+Any USB or Bluetooth barcode scanner that reads **Code 128** works. Scanners type like a keyboard, so no setup is needed:
+
+1. Click the search box at the top (or press `/`).
+2. Scan an item's label. It opens straight to **Mark as sold**.
+
+Labels are sized for **2.25 × 1.25 in** direct-thermal labels (common on Zebra, Rollo, MUNBYN and DYMO printers). In the print dialog, choose your label printer and set margins to *None*.
+Use **Print labels for these** above the item table to print a whole batch, for example everything in stock.
+
+## Customize it
+
+Everything is plain HTML, CSS and JavaScript. There's no build step and nothing to install.
+
+| File | What's in it |
+| --- | --- |
+| `index.html` | Page layout and all the forms |
+| `styles.css` | Colours, fonts, spacing. Change `--blue` at the top to re-theme |
+| `app.js` | All the logic: storage, profit math, charts, labels |
+| `barcode.js` | The Code 128 barcode generator |
+| `sw.js` | Makes it work offline |
+| `manifest.webmanifest` | App name and icon for installing |
+
+Common tweaks:
+
+- **Fee rate, stale cutoff, SKU prefix:** no code needed. Use **Settings** in the app.
+- **Supply categories:** edit `SUPCATS` near the top of `app.js`.
+- **Label size:** change `@page{size:2.25in 1.25in}` and `.plabel` at the bottom of `styles.css`, plus `width`/`height` in `labelMarkup()` in `app.js`.
+- **After any change**, bump `VERSION` in `sw.js` (for example `v1` → `v2`) so installed copies update.
+
+### Run it on your own computer while editing
+
+Service workers need a web server, so double-clicking `index.html` won't fully work. From this folder run:
+
+```
+python -m http.server 8080
+```
+
+Then open <http://localhost:8080>.
+
+### Host your own copy (free)
+
+1. Fork this repository on GitHub, or publish your copy with GitHub Desktop.
+2. On GitHub, open **Settings → Pages**, set **Source** to *Deploy from a branch*, choose `main` and `/ (root)`, and save.
+3. After a minute your copy is live at `https://<your-username>.github.io/<repo-name>/`.
+
+## License
+
+MIT. Free to use, change and share. See [LICENSE](LICENSE).

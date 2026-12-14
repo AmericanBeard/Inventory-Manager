@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resale Ledger</title>
+<meta name="description" content="Free inventory, profit and supply-cost tracker for online resellers. Your data stays on your computer.">
+<meta name="theme-color" content="#0a5cff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap band" style="padding-block:12px">
+    <div class="brand"><img src="icons/icon.svg" alt="">Resale Ledger</div>
+    <div class="scanbox">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+      <input id="scan" type="search" placeholder="Scan barcode or search" autocomplete="off" aria-label="Scan a barcode or search items">
+    </div>
+    <div class="acts">
+      <button class="btn blue" id="addItem" type="button">+ Item bought</button>
+      <button class="btn" id="addSupply" type="button">+ Supply cost</button>
+      <button class="btn" id="installBtn" type="button" hidden>Install app</button>
+    </div>
+  </div>
+</header>
+
+<div class="notice band" id="notice" hidden style="padding-block:0">
+  <div class="wrap"><span id="noticeMsg"></span><button class="btn sm pri" type="button" id="noticeBtn"></button></div>
+</div>
+
+<main>
+<section class="hero band" id="sales" aria-labelledby="headline">
+  <div class="wrap">
+    <div class="tabs" role="group" aria-label="Time period" id="periods">
+      <button type="button" data-p="day">Today</button>
+      <button type="button" data-p="week">Week</button>
+      <button type="button" data-p="month">Month</button>
+      <button type="button" data-p="quarter">Quarter</button>
+      <button type="button" data-p="year">Year</button>
+    </div>
+    <div class="herogrid">
+      <div>
+        <h1 class="headline" id="headline">Loading your shop…</h1>
+        <p class="sub mute" id="sub"></p>
+        <div class="kpis" id="kpis"></div>
+      </div>
+      <div class="chartbox">
+        <p class="mute" id="chartcap">Sales (pale) and net profit (solid)</p>
+        <svg id="chart" role="img" aria-label="Sales and profit chart"></svg>
+      </div>
+    </div>
+    <p class="demo" id="demo" hidden>You're looking at sample data so you can see how it works. Add your first item bought and this switches to your real numbers.</p>
+  </div>
+</section>
+
+<section class="band" id="health" aria-labelledby="hh">
+  <div class="wrap">
+    <h2 id="hh">Inventory on the shelf</h2>
+    <div class="stats" id="stats"></div>
+    <div class="health">
+      <div>
+        <h3>How long items have been waiting</h3>
+        <p class="mute" style="font-size:15px;margin-top:4px">Unsold items by days since you bought them, with the money tied up in each group.</p>
+        <div class="rows" id="aging"></div>
+      </div>
+      <div>
+        <h3 id="staleh">Stale items</h3>
+        <p class="mute" style="font-size:15px;margin-top:4px" id="stalep"></p>
+        <ul class="stalelist" id="stale"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="inventory" aria-labelledby="ih">
+  <div class="wrap">
+    <h2 id="ih">Every item</h2>
+    <div class="bar2">
+      <div class="seg" role="group" aria-label="Filter items" id="filters">
+        <button type="button" data-f="stock">In stock</button>
+        <button type="button" data-f="stale">Stale</button>
+        <button type="button" data-f="sold">Sold</button>
+        <button type="button" data-f="all">All</button>
+      </div>
+      <div class="acts" style="align-items:center">
+        <span class="mute" id="count" style="font-size:15px"></span>
+        <button class="btn sm" type="button" id="printList">Print labels for these</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table class="stack" id="tbl">
+        <thead><tr><th>SKU</th><th>Item</th><th>Bought</th><th class="r">Cost</th><th>Status</th><th class="r">Price</th><th class="r">Profit</th><th class="r">Actions</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="more" id="more"></div>
+  </div>
+</section>
+
+<section class="band" id="supplies" aria-labelledby="sh">
+  <div class="wrap">
+    <h2 id="sh">Supply costs</h2>
+    <div class="supgrid">
+      <div>
+        <p class="mute" id="supcap">Spent on supplies this month</p>
+        <p class="big num" id="suptotal">$0.00</p>
+        <p class="mute" id="supyear" style="margin-top:8px"></p>
+        <div class="rows" id="supcats" style="margin-top:22px"></div>
+      </div>
+      <div>
+        <div class="dh"><h3>Recent supply purchases</h3><button class="btn sm" type="button" id="addSupply2">+ Add</button></div>
+        <ul class="suplist" id="suplist" style="margin-top:8px"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band panelband" id="data" aria-labelledby="dh2">
+  <div class="wrap">
+    <h2 id="dh2">Your data</h2>
+    <p class="mute" style="margin-top:8px;max-width:70ch">Everything stays on this computer. Nothing is sent anywhere.</p>
+    <div class="datagrid">
+      <div class="card">
+        <h3>Where it's saved</h3>
+        <p id="whereMsg">In this browser on this computer.</p>
+        <div class="acts" id="fileActs">
+          <button class="btn sm pri" type="button" id="linkFile">Save to a file…</button>
+          <button class="btn sm" type="button" id="openFile">Open a data file…</button>
+        </div>
+        <p class="mute" id="fileTip" style="font-size:14px">Tip: put the file in a OneDrive, Dropbox or Google Drive folder and it's backed up automatically.</p>
+      </div>
+      <div class="card">
+        <h3>Backup and restore</h3>
+        <p id="backupMsg">Download a copy of everything, or restore one you saved.</p>
+        <div class="acts">
+          <button class="btn sm pri" type="button" id="backupBtn">Download backup</button>
+          <button class="btn sm" type="button" id="restoreBtn">Restore…</button>
+          <input type="file" id="restoreInput" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Spreadsheets and settings</h3>
+        <p>Export items and supply costs to open in Excel or Google Sheets, or change fees and the stale-item cutoff.</p>
+        <div class="acts">
+          <button class="btn sm" type="button" id="exportBtn">Export CSV</button>
+          <button class="btn sm" type="button" id="settingsBtn">Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band" style="padding-block:20px">
+  <div class="wrap">
+    <span class="mute" id="savestate">Loading…</span>
+    <span class="mute">Resale Ledger · free and open source</span>
+  </div>
+</footer>
+
+<!-- item dialog -->
+<dialog id="itemDlg" aria-labelledby="itemTitle">
+  <form id="itemForm" method="dialog">
+    <div class="dh"><h3 id="itemTitle">Item bought</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <label>What is it<input id="f_title" required placeholder="Nike Air Max 90, size 10"></label>
+    <div class="g2">
+      <label>Category<input id="f_cat" list="cats" placeholder="Sneakers"></label>
+      <label>Where you got it<input id="f_src" list="srcs" placeholder="Goodwill"></label>
+    </div>
+    <div class="g2">
+      <label>Date bought<input id="f_bought" type="date" required></label>
+      <label>What you paid<input id="f_cost" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></label>
+    </div>
+    <div class="g2">
+      <label>Listed price<input id="f_list" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+      <label>SKU (on the barcode)<input id="f_sku" required></label>
+    </div>
+    <div class="soldbox">
+      <label class="toggle"><input type="checkbox" id="f_sold"> It sold</label>
+      <div id="soldFields" hidden>
+        <div class="g2">
+          <label>Date sold<input id="f_sdate" type="date"></label>
+          <label>Sold for<input id="f_sprice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <div class="g2">
+          <label>Selling fees<input id="f_fees" type="number" step="0.01" min="0" inputmode="decimal" placeholder="auto"></label>
+          <label>Shipping you paid<input id="f_ship" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <div class="calc"><span class="mute">Profit on this item</span><b id="f_profit">$0.00</b></div>
+      </div>
+    </div>
+    <label>Notes<textarea id="f_notes" placeholder="Condition, storage bin, anything useful"></textarea></label>
+    <div class="dfoot">
+      <div><button class="btn danger ghost" type="button" id="delItem">Delete</button><button class="btn ghost" type="button" id="labelFromItem">Barcode label</button></div>
+      <div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- supply dialog -->
+<dialog id="supDlg" aria-labelledby="supTitle">
+  <form id="supForm" method="dialog">
+    <div class="dh"><h3 id="supTitle">Supply cost</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <label>What you bought<input id="s_desc" required placeholder="100 poly mailers 10x13"></label>
+    <div class="g2">
+      <label>Category<select id="s_cat"></select></label>
+      <label>Date<input id="s_date" type="date" required></label>
+    </div>
+    <label>Amount<input id="s_amt" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></label>
+    <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delSup">Delete</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></div>
+  </form>
+</dialog>
+
+<!-- label dialog -->
+<dialog id="lblDlg" aria-labelledby="lblTitle">
+  <form method="dialog">
+    <div class="dh"><h3 id="lblTitle">Barcode label</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div class="labelprev" id="lblPrev"></div>
+    <p class="mute" style="font-size:15px">Sized for 2.25 × 1.25 in thermal labels. Scan it into the search box at the top to open this item.</p>
+    <div class="dfoot"><div><button class="btn" type="button" id="lblDl">Download image</button></div><div><button class="btn" type="button" data-close>Close</button><button class="btn pri" type="button" id="lblPrint">Print label</button></div></div>
+  </form>
+</dialog>
+
+<!-- settings dialog -->
+<dialog id="setDlg" aria-labelledby="setTitle">
+  <form id="setForm" method="dialog">
+    <div class="dh"><h3 id="setTitle">Settings</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <label>Call an item stale after this many days unsold<input id="t_stale" type="number" min="1" step="1"></label>
+    <div class="g2">
+      <label>Selling fee percent<input id="t_pct" type="number" min="0" step="0.01"></label>
+      <label>Fixed fee per order<input id="t_fix" type="number" min="0" step="0.01"></label>
+    </div>
+    <label>SKU prefix<input id="t_prefix" maxlength="8" placeholder="IT-"></label>
+    <p class="mute" style="font-size:14px">Fees fill in automatically when you enter a sale price. You can always type the exact fee from the order.</p>
+    <div class="dfoot"><div></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></div>
+  </form>
+</dialog>
+
+<!-- confirm dialog -->
+<dialog id="askDlg" aria-labelledby="askTitle">
+  <form method="dialog">
+    <div class="dh"><h3 id="askTitle">Are you sure?</h3></div>
+    <p id="askMsg"></p>
+    <div class="dfoot"><div></div><div><button class="btn" type="button" id="askNo">Cancel</button><button class="btn pri" type="button" id="askYes">Continue</button></div></div>
+  </form>
+</dialog>
+
+<datalist id="cats"></datalist><datalist id="srcs"></datalist>
+<div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastBtn" hidden>Undo</button></div>
+<div id="print" aria-hidden="true"></div>
+
+<script src="barcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
