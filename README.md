@@ -17,7 +17,7 @@ It installs like an app, works offline, and **keeps your data on your own comput
 
 ## Install it (2 minutes)
 
-1. Open the app link in **Chrome** or **Microsoft Edge**: `https://<your-github-username>.github.io/resale-ledger/`
+1. Open the app link in **Chrome** or **Microsoft Edge**: **<https://americanbeard.github.io/Inventory-Manager/>**
 2. Click the **Install** icon at the right end of the address bar, or the **Install app** button in the app.
 3. Resale Ledger now has its own window and a Start menu / Dock icon, and it works without internet.
 
