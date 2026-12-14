@@ -117,7 +117,23 @@ td.r,th.r{text-align:right}
 @media(max-width:520px){.suplist li{grid-template-columns:minmax(0,1fr) auto auto}.suplist li .dt{display:none}.row{grid-template-columns:5.5em minmax(0,1fr) 6em}}
 
 /* your data */
-.datagrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.datagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:20px}
+/* eBay import */
+dialog.wide{width:min(860px,calc(100vw - 24px))}
+.steps{margin:0;padding-left:22px;display:grid;gap:6px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:22px;display:grid;justify-items:center;gap:10px;text-align:center;margin-block:14px}
+.drop.over{border-color:var(--blueink);background:var(--panel)}
+.isum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.isum div{background:var(--panel);border-radius:12px;padding:10px 14px}
+.isum b{display:block;font-size:24px;font-weight:800}
+.isum span{font-size:14px;color:var(--mute)}
+.ilist{display:grid;gap:8px;margin-top:8px}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:8px 14px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--panel)}
+.irow .t{font-weight:600}
+.irow small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.irow select{min-height:40px;font-size:15px}
+@media(max-width:600px){.irow{grid-template-columns:minmax(0,1fr)}}
+details.imatched summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .card{background:var(--panel);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start}
 .card p{font-size:15px}
 .card .acts{margin-top:4px}

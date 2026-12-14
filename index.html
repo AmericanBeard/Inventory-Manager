@@ -91,6 +91,7 @@
       <div class="acts" style="align-items:center">
         <span class="mute" id="count" style="font-size:15px"></span>
         <button class="btn sm" type="button" id="printList">Print labels for these</button>
+        <button class="btn sm" type="button" id="importBtn2">Import eBay sales</button>
       </div>
     </div>
     <div class="tablewrap">
@@ -126,6 +127,11 @@
     <h2 id="dh2">Your data</h2>
     <p class="mute" style="margin-top:8px;max-width:70ch">Everything stays on this computer. Nothing is sent anywhere.</p>
     <div class="datagrid">
+      <div class="card">
+        <h3>Import eBay sales</h3>
+        <p>Load eBay's Transaction report to mark items sold with the real sale price, fees, shipping labels and payout.</p>
+        <div class="acts"><button class="btn sm blue" type="button" id="importBtn">Import eBay sales…</button></div>
+      </div>
       <div class="card">
         <h3>Where it's saved</h3>
         <p id="whereMsg">In this browser on this computer.</p>
@@ -239,6 +245,28 @@
     <label>SKU prefix<input id="t_prefix" maxlength="8" placeholder="IT-"></label>
     <p class="mute" style="font-size:14px">Fees fill in automatically when you enter a sale price. You can always type the exact fee from the order.</p>
     <div class="dfoot"><div></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></div>
+  </form>
+</dialog>
+
+<!-- eBay import dialog -->
+<dialog id="impDlg" class="wide" aria-labelledby="impTitle">
+  <form id="impForm" method="dialog">
+    <div class="dh"><h3 id="impTitle">Import eBay sales</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div id="impStart">
+      <ol class="steps">
+        <li>In eBay <b>Seller Hub</b>, open <b>Payments → Reports</b>.</li>
+        <li>Create a <b>Transaction report</b> for the dates you want and download the CSV.</li>
+        <li>Choose that file here. You'll see what will change before anything is saved.</li>
+      </ol>
+      <div class="drop" id="impDrop">
+        <p>Drop the CSV file here, or</p>
+        <button class="btn pri" type="button" id="impPick">Choose CSV file</button>
+        <input type="file" id="impInput" accept=".csv,text/csv" hidden>
+      </div>
+      <p class="mute" style="font-size:14px">Matching works best when each eBay listing's <b>Custom label (SKU)</b> is the item's SKU from this app. Importing the same report twice is safe: sales already imported are skipped.</p>
+    </div>
+    <div id="impPreview" hidden></div>
+    <div class="dfoot" id="impFoot" hidden><div><button class="btn" type="button" id="impBack">Choose another file</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="impGo">Import</button></div></div>
   </form>
 </dialog>
 

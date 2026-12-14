@@ -34,6 +34,16 @@ Two things keep it safe:
 
 > ⚠️ If you clear your browser's site data, or uninstall the app and choose to remove its data, anything not saved to a file or backup is gone. Link a file or download a backup regularly.
 
+## Import your eBay sales
+
+Instead of typing in each sale, load eBay's report and the app fills in the real numbers.
+
+1. In eBay **Seller Hub**, go to **Payments → Reports** and download a **Transaction report** (CSV) for the dates you want.
+2. In the app, click **Import eBay sales…** (under *Your data*, or above the item table) and choose the file.
+3. Check the preview, then click **Import**.
+
+Each sale is matched to your item by SKU, so **put the app's SKU in the eBay listing's *Custom label (SKU)* field** when you list. The app records the sale date and price, eBay's fees (including Promoted Listings), any shipping label bought on eBay and your exact payout. Sales with no matching SKU are listed so you can pick the item, add it as new or skip it. Importing the same report twice is safe: sales already imported are skipped.
+
 ## Barcode scanning
 
 Any USB or Bluetooth barcode scanner that reads **Code 128** works. Scanners type like a keyboard, so no setup is needed:

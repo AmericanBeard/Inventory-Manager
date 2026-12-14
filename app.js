@@ -57,7 +57,7 @@ async function writeFile() {
 async function readFile(h) { const f = await h.getFile(); return validate(JSON.parse(await f.text())); }
 function validate(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.items) || !Array.isArray(d.supplies)) throw new Error('That file isn’t a Resale Ledger data file.');
-  return {app: 'resale-ledger', version: 1, items: d.items, supplies: d.supplies, settings: {...DEFAULT_SETTINGS, ...(d.settings || {})}, updatedAt: d.updatedAt || null, lastBackup: d.lastBackup || null};
+  return {app: 'resale-ledger', version: 1, items: d.items, supplies: d.supplies, settings: {...DEFAULT_SETTINGS, ...(d.settings || {})}, imports: Array.isArray(d.imports) ? d.imports : [], updatedAt: d.updatedAt || null, lastBackup: d.lastBackup || null};
 }
 async function useFile(h, d) {
   fileHandle = h; fileOK = true;
@@ -324,7 +324,7 @@ const SAMPLE_MSG = 'That’s a sample item. Add your own to get started.';
 /* ---------- item dialog ---------- */
 let editing = null, feesTouched = false;
 function nextSku() {
-  const pre = (S().prefix || 'IT-').toUpperCase(), real = demo ? [] : items;
+  const pre = (S().prefix || 'IT-').toUpperCase(), real = data.items;
   const mx = real.reduce((m, i) => { const s = String(i.sku || ''); if (!s.startsWith(pre)) return m; const x = parseInt(s.slice(pre.length).replace(/\D/g, ''), 10); return isFinite(x) && x > m ? x : m; }, 0);
   return pre + String(mx + 1).padStart(4, '0');
 }
@@ -358,6 +358,7 @@ $('#itemForm').addEventListener('submit', async e => {
   const obj = clean({id: editing?.id || uid(), sku, title: $('#f_title').value.trim(), category: $('#f_cat').value.trim(), source: $('#f_src').value.trim(),
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
     soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, soldPrice: sold ? n($('#f_sprice').value) : null, fees: sold ? n($('#f_fees').value) : null, ship: sold ? n($('#f_ship').value) : null,
+    ebayKey: sold ? editing?.ebayKey : null, ebayOrder: sold ? editing?.ebayOrder : null,
     createdAt: editing?.createdAt || nowISO(), updatedAt: nowISO()});
   const prev = editing ? {...editing} : null;
   $('#itemDlg').close();
@@ -475,6 +476,159 @@ $('#setForm').addEventListener('submit', async e => {
   $('#setDlg').close();
   await save(); toast('Settings saved');
 });
+
+/* ---------- eBay import (Seller Hub → Payments → Reports → Transaction report) ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', inQ = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else inQ = false; } else f += c; }
+    else if (c === '"') inQ = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+// "$1,234.56", "-12.30", "(4.00)", "--" -> number
+const amt = s => { s = String(s ?? '').trim(); if (!s || /^-+$/.test(s)) return 0; const neg = /^\(.*\)$/.test(s) || /-/.test(s); const v = parseFloat(s.replace(/[^0-9.]/g, '')); return isFinite(v) ? (neg ? -v : v) : 0; };
+const has = s => { s = String(s ?? '').trim(); return s !== '' && !/^-+$/.test(s); };
+function anyDate(s) {
+  s = String(s || '').trim(); if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = s.match(/^([A-Za-z]{3})-(\d{1,2})-(\d{2,4})/);
+  if (m) { const mo = MON.findIndex(x => x.toLowerCase() === m[1].toLowerCase()); let y = +m[3]; if (y < 100) y += 2000; if (mo >= 0) return ymd(new Date(y, mo, +m[2])); }
+  const d = new Date(s.replace(/ (PST|PDT|MST|MDT|CST|CDT|EST|EDT|GMT|UTC)$/, ''));
+  return isNaN(d) ? '' : ymd(d);
+}
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const COLS = {
+  date: ['transactioncreationdate', 'saledate', 'orderdate', 'paiddate', 'transactiondate', 'date'],
+  type: ['type', 'transactiontype'],
+  order: ['ordernumber', 'orderid', 'legacyorderid', 'salesrecordnumber'],
+  itemId: ['itemid', 'itemnumber'],
+  title: ['itemtitle', 'title'],
+  sku: ['customlabel', 'customlabelsku', 'sku'],
+  qty: ['quantity'],
+  subtotal: ['itemsubtotal', 'soldfor', 'itemprice', 'saleprice'],
+  shipIn: ['shippingandhandling', 'shippingandhandlingcharged', 'shipping'],
+  net: ['netamount', 'net'],
+  ref: ['referenceid'],
+};
+function readEbay(text) {
+  const rows = parseCSV(text);
+  // eBay puts a few lines of notes above the real header row.
+  const hi = rows.findIndex(r => { const h = r.map(norm); return h.some(x => COLS.order.includes(x)) && h.some(x => [...COLS.sku, ...COLS.net, ...COLS.subtotal].includes(x)); });
+  if (hi < 0) throw new Error('This doesn’t look like an eBay Transaction report. Download it from Seller Hub → Payments → Reports.');
+  const head = rows[hi].map(norm), col = {};
+  for (const k in COLS) { for (const a of COLS[k]) { const i = head.indexOf(a); if (i >= 0) { col[k] = i; break; } } }
+  const get = (r, k) => col[k] == null ? '' : (r[col[k]] ?? '').trim();
+  const lines = [], extra = {};
+  for (const r of rows.slice(hi + 1)) {
+    if (r.length < 3) continue;
+    const order = get(r, 'order') || get(r, 'ref');
+    if (!has(order)) continue;
+    const type = norm(get(r, 'type'));
+    if (/payout|hold|transfer|charge$|deposit/.test(type)) continue;
+    if (!type || type === 'order' || type === 'sale') {
+      if (!has(get(r, 'title')) && !has(get(r, 'subtotal'))) continue;
+      lines.push({order, itemId: get(r, 'itemId'), title: get(r, 'title'), sku: has(get(r, 'sku')) ? get(r, 'sku') : '', date: anyDate(get(r, 'date')),
+        qty: amt(get(r, 'qty')) || 1, price: amt(get(r, 'subtotal')) + amt(get(r, 'shipIn')), net: col.net == null ? null : amt(get(r, 'net'))});
+    } else {
+      const e = extra[order] || (extra[order] = {label: 0, other: 0});
+      if (/shippinglabel|label/.test(type)) e.label += -amt(get(r, 'net')); else e.other += -amt(get(r, 'net'));
+    }
+  }
+  // Spread labels, ad fees and refunds across the items in each order by price.
+  const byOrder = {}; lines.forEach(l => (byOrder[l.order] = byOrder[l.order] || []).push(l));
+  for (const o in byOrder) {
+    const ls = byOrder[o], tot = ls.reduce((t, l) => t + l.price, 0) || ls.length, e = extra[o] || {label: 0, other: 0};
+    ls.forEach(l => {
+      const share = (l.price || 1) / tot, label = e.label * share, other = e.other * share;
+      l.ship = Math.round(label * 100) / 100;
+      l.fees = l.net == null ? Math.round((l.price * S().pct / 100 + S().fix + other) * 100) / 100 : Math.round((l.price - l.net + other) * 100) / 100;
+      l.payout = Math.round((l.price - l.fees - l.ship) * 100) / 100;
+      l.key = l.order + '|' + (l.itemId || l.sku || l.title);
+      l.estimated = l.net == null;
+    });
+  }
+  return lines;
+}
+let impLines = [];
+function openImport() { $('#impStart').hidden = false; $('#impPreview').hidden = true; $('#impFoot').hidden = true; $('#impDlg').showModal(); }
+async function loadImport(file) {
+  let lines;
+  try { lines = readEbay(await file.text()); } catch (e) { toast(e.message || 'That file couldn’t be read'); return; }
+  if (!lines.length) { toast('No sales found in that report. Check the date range you picked on eBay.'); return; }
+  const done = new Set(data.imports || []), stock = data.items.filter(i => !i.soldDate);
+  impLines = lines.map(l => {
+    if (done.has(l.key) || data.items.some(i => i.ebayKey === l.key)) return {...l, status: 'done'};
+    const bySku = l.sku && data.items.find(i => String(i.sku).toUpperCase() === l.sku.toUpperCase());
+    if (bySku) return {...l, status: 'sku', target: bySku.id};
+    const t = norm(l.title), sug = t ? stock.filter(i => { const x = norm(i.title); return x && (x === t || t.includes(x) || x.includes(t)); }) : [];
+    return {...l, status: 'ask', target: sug.length === 1 ? sug[0].id : '', sug: sug.map(i => i.id)};
+  });
+  renderImport();
+}
+function renderImport() {
+  const m = impLines.filter(l => l.status === 'sku'), a = impLines.filter(l => l.status === 'ask'), d = impLines.filter(l => l.status === 'done');
+  const pay = [...m, ...a].reduce((t, l) => t + l.payout, 0);
+  const stock = data.items.filter(i => !i.soldDate).sort((x, y) => String(x.title).localeCompare(y.title));
+  const opt = (l) => {
+    const sug = stock.filter(i => (l.sug || []).includes(i.id)), rest = stock.filter(i => !(l.sug || []).includes(i.id));
+    const o = i => '<option value="' + esc(i.id) + '"' + (l.target === i.id ? ' selected' : '') + '>' + esc(i.sku + ' · ' + i.title) + '</option>';
+    return '<option value="">Skip this sale</option><option value="new"' + (l.target === 'new' ? ' selected' : '') + '>Add as a new item (cost $0, fill in later)</option>'
+      + (sug.length ? '<optgroup label="Looks like">' + sug.map(o).join('') + '</optgroup>' : '')
+      + (rest.length ? '<optgroup label="Your items in stock">' + rest.map(o).join('') + '</optgroup>' : '');
+  };
+  const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'SKU ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'sold ' + money(l.price), 'payout ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';
+  const byId = id => data.items.find(i => i.id === id);
+  $('#impPreview').innerHTML =
+    '<div class="isum"><div><b>' + m.length + '</b><span>matched by SKU</span></div><div><b>' + a.length + '</b><span>need you to pick</span></div><div><b>' + d.length + '</b><span>already imported</span></div><div><b class="num">' + money0(pay) + '</b><span>payout to import</span></div></div>'
+    + (impLines.some(l => l.estimated) ? '<p class="mute" style="font-size:14px;margin-top:10px">This report has no net amount column, so fees are estimated from your Settings. The Transaction report from Payments has exact fees.</p>' : '')
+    + (a.length ? '<h3 style="margin-top:18px">Which item was this?</h3><p class="mute" style="font-size:14px">These sales have no matching SKU. Pick the item, add it as new, or skip it.</p><div class="ilist">' + a.map((l, i) => '<div class="irow">' + line(l) + '<select data-imp="' + impLines.indexOf(l) + '" aria-label="Match for ' + esc(l.title) + '">' + opt(l) + '</select></div>').join('') + '</div>' : '')
+    + (m.length ? '<details class="imatched"' + (a.length ? '' : ' open') + ' style="margin-top:14px"><summary>' + m.length + ' sale' + (m.length === 1 ? '' : 's') + ' matched by SKU</summary><div class="ilist">' + m.map(l => { const it = byId(l.target); return '<div class="irow">' + line(l) + '<span class="mute" style="font-size:14px">' + (it.soldDate && !it.ebayKey ? 'Replaces your manual sale numbers' : 'Marks ' + esc(it.sku) + ' sold') + '</span></div>'; }).join('') + '</div></details>' : '')
+    + (!m.length && !a.length ? '<p style="margin-top:14px">Everything in this report has already been imported.</p>' : '');
+  $('#impStart').hidden = true; $('#impPreview').hidden = false; $('#impFoot').hidden = false;
+  const n = m.length + a.filter(l => l.target).length;
+  $('#impGo').textContent = n ? 'Import ' + n + ' sale' + (n === 1 ? '' : 's') : 'Nothing to import';
+  $('#impGo').disabled = !n;
+}
+$('#impPreview').addEventListener('change', e => { const s = e.target.closest('select[data-imp]'); if (!s) return; impLines[+s.dataset.imp].target = s.value; const used = impLines.filter(l => l.target && l.target !== 'new'); renderImport(); if (new Set(used.map(l => l.target)).size < used.length) toast('Two sales are matched to the same item. Check your picks.'); });
+async function applyImport() {
+  const before = JSON.parse(JSON.stringify(data)); let count = 0;
+  data.imports = data.imports || [];
+  for (const l of impLines) {
+    if (l.status === 'done' || !l.target) continue;
+    const sold = {soldDate: l.date || ymd(today()), soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, updatedAt: nowISO()};
+    if (l.target === 'new') {
+      const taken = l.sku && data.items.some(i => String(i.sku).toUpperCase() === l.sku.toUpperCase());
+      data.items.push(clean({id: uid(), sku: l.sku && !taken ? l.sku.toUpperCase() : nextSku(), title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), cost: 0, notes: 'Imported from eBay. Add what you paid and the date you bought it.', createdAt: nowISO(), ...sold}));
+    } else {
+      const it = data.items.find(i => i.id === l.target); if (!it) continue;
+      Object.assign(it, sold);
+    }
+    data.imports.push(l.key); count++;
+  }
+  $('#impDlg').close();
+  if (!count) return;
+  await save();
+  toast('Imported ' + count + ' sale' + (count === 1 ? '' : 's'), () => { data = before; save(); });
+  const added = impLines.filter(l => l.target === 'new').length;
+  if (added) setTimeout(() => toast(added + ' new item' + (added === 1 ? '' : 's') + ' added with $0 cost. Edit them to add what you paid.'), 7200);
+}
+$('#importBtn').addEventListener('click', openImport);
+$('#importBtn2').addEventListener('click', openImport);
+$('#impPick').addEventListener('click', () => $('#impInput').click());
+$('#impInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadImport(f); });
+$('#impBack').addEventListener('click', () => { $('#impStart').hidden = false; $('#impPreview').hidden = true; $('#impFoot').hidden = true; });
+$('#impGo').addEventListener('click', applyImport);
+const drop = $('#impDrop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) loadImport(f); });
 
 /* ---------- clicks, search and scanning ---------- */
 document.addEventListener('click', e => {
