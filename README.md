@@ -87,7 +87,9 @@ Each sale is matched to your item by SKU, so **put the app's SKU in the eBay lis
 
 ## Barcode scanning
 
-Any USB or Bluetooth barcode scanner that reads **Code 128** works. Scanners type like a keyboard, so no setup is needed:
+**With your phone's camera:** tap **Scan** in the search box at the top, allow the camera the first time, and hold the label inside the box about a hand's width away. It reads the label on its own and opens the item, ready to mark sold. If your phone has a flashlight the app can control (most Android phones), a **Light on** button appears for dim shelves. Android Chrome uses its built-in barcode reader. iPhones use one built into the app. Both work offline.
+
+**With a barcode scanner:** any USB or Bluetooth barcode scanner that reads **Code 128** works. Scanners type like a keyboard, so no setup is needed:
 
 1. Click the search box at the top (or press `/`).
 2. Scan an item's label. It opens straight to **Mark as sold**.

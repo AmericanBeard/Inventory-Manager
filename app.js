@@ -1021,11 +1021,80 @@ $('#addSupply').addEventListener('click', () => openSupply());
 $('#addSupply2').addEventListener('click', () => openSupply());
 $('#scan').addEventListener('input', e => { q = e.target.value; limit = 100; renderTable(); });
 // A USB/Bluetooth barcode scanner types the SKU and presses Enter.
+function goSku(raw) {
+  const v = String(raw).trim().toUpperCase(), hit = items.find(i => String(i.sku).toUpperCase() === v);
+  if (hit) { $('#scan').value = ''; q = ''; renderTable(); openItem(hit, !hit.soldDate); return true; }
+  return false;
+}
 $('#scan').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return; e.preventDefault();
-  const v = e.target.value.trim().toUpperCase(), hit = items.find(i => String(i.sku).toUpperCase() === v);
-  if (hit) { e.target.value = ''; q = ''; renderTable(); openItem(hit, !hit.soldDate); }
-  else { filter = 'all'; renderTable(); $('#inventory').scrollIntoView(); }
+  if (!goSku(e.target.value)) { filter = 'all'; renderTable(); $('#inventory').scrollIntoView(); }
+});
+
+/* ---------- camera barcode scanner ---------- */
+// Uses the browser's built-in BarcodeDetector where there is one (Android Chrome), otherwise the reader in barcode.js (iPhone).
+let camStream = null, camTimer = null, camDet = null, camLast = '', torchOn = false;
+const camCanvas = document.createElement('canvas');
+async function openCam() {
+  if (!navigator.mediaDevices?.getUserMedia) { toast('This browser can’t use the camera here. Type the SKU instead.'); return; }
+  $('#camMsg').textContent = 'Starting the camera…'; $('.camview').classList.remove('hit'); $('#camTorch').hidden = true; torchOn = false;
+  $('#camDlg').showModal();
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+  } catch (e) {
+    $('#camMsg').textContent = e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow the camera for this app in your browser or phone settings, then tap Scan again.' : 'Couldn’t start the camera. Is another app using it?';
+    return;
+  }
+  if (!$('#camDlg').open) { stopCam(); return; }
+  const v = $('#camVid'); v.srcObject = camStream; await v.play().catch(() => {});
+  const track = camStream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+  if (caps.focusMode && caps.focusMode.includes('continuous')) track.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
+  if (caps.torch) $('#camTorch').hidden = false, $('#camTorch').textContent = 'Light on';
+  if (!camDet && 'BarcodeDetector' in window) { try { if ((await BarcodeDetector.getSupportedFormats()).includes('code_128')) camDet = new BarcodeDetector({formats: ['code_128']}); } catch (e) {} }
+  $('#camMsg').textContent = 'Hold the barcode inside the box, about a hand’s width away.';
+  camLast = ''; camLoop();
+}
+async function camLoop() {
+  if (!camStream) return;
+  const v = $('#camVid');
+  if (v.readyState >= 2 && v.videoWidth) {
+    let txt = null;
+    try {
+      if (camDet) txt = (await camDet.detect(v))[0]?.rawValue || null;
+      else {
+        const W = v.videoWidth, H = v.videoHeight; camCanvas.width = W; camCanvas.height = H;
+        const g = camCanvas.getContext('2d', {willReadFrequently: true}); g.drawImage(v, 0, 0, W, H);
+        txt = readCode128(g.getImageData(0, 0, W, H));
+      }
+    } catch (e) {}
+    if (!camStream) return;
+    // The built-in detector is trusted at once; our own reader wants the same answer twice in a row.
+    if (txt && (camDet || txt === camLast)) { camFound(txt); return; }
+    camLast = txt || '';
+  }
+  camTimer = setTimeout(camLoop, 80);
+}
+function camFound(txt) {
+  $('.camview').classList.add('hit');
+  if (navigator.vibrate) navigator.vibrate(60);
+  setTimeout(() => {
+    $('#camDlg').close();
+    if (goSku(txt)) return;
+    $('#scan').value = q = txt; filter = 'all'; limit = 100; renderTable(); $('#inventory').scrollIntoView();
+    toast('No item has the SKU ' + txt);
+  }, 180);
+}
+function stopCam() {
+  clearTimeout(camTimer); camTimer = null;
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; $('#camVid').srcObject = null;
+}
+$('#camDlg').addEventListener('close', stopCam);
+$('#camBtn').addEventListener('click', openCam);
+$('#camTorch').addEventListener('click', () => {
+  const t = camStream?.getVideoTracks()[0]; if (!t) return;
+  torchOn = !torchOn; t.applyConstraints({advanced: [{torch: torchOn}]}).catch(() => {});
+  $('#camTorch').textContent = torchOn ? 'Light off' : 'Light on';
 });
 // Press "/" anywhere to jump to the scan box.
 document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.closest('input,textarea,select') && !document.querySelector('dialog[open]')) { e.preventDefault(); $('#scan').focus(); } });

@@ -21,6 +21,7 @@
     <div class="scanbox">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
       <input id="scan" type="search" placeholder="Scan barcode or search" autocomplete="off" aria-label="Scan a barcode or search items">
+      <button class="cambtn" id="camBtn" type="button" aria-label="Scan a barcode with the camera"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan</button>
     </div>
     <div class="acts">
       <button class="btn blue" id="addItem" type="button">+ Item bought</button>
@@ -261,6 +262,16 @@
     <div class="calc" id="lotSum"></div>
     <div class="ilist" id="lotPrev"></div>
     <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delLot">Delete lot</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="lotSave">Save</button></div></div>
+  </form>
+</dialog>
+
+<!-- camera barcode scanner -->
+<dialog id="camDlg" class="viewer" aria-labelledby="camTitle">
+  <form method="dialog">
+    <div class="dh"><h3 id="camTitle">Scan a label</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div class="camview"><video id="camVid" playsinline muted autoplay></video><div class="camguide" aria-hidden="true"><i></i></div></div>
+    <p class="mute" id="camMsg" style="font-size:15px">Hold the barcode inside the box, about a hand's width away.</p>
+    <div class="dfoot"><div><button class="btn" type="button" id="camTorch" hidden>Light on</button></div><div><button class="btn" type="button" data-close>Close</button></div></div>
   </form>
 </dialog>
 

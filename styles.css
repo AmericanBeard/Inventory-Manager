@@ -33,7 +33,15 @@ header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;pa
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;margin-right:auto}
 .brand img{width:30px;height:30px;border-radius:8px}
 .scanbox{position:relative;flex:1 1 260px;max-width:380px}
-.scanbox input{padding-left:42px}
+.scanbox input{padding-left:42px;padding-right:92px}
+.cambtn{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;min-height:0;height:calc(100% - 10px);padding:0 12px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.scanbox .cambtn svg{position:static;transform:none;color:#fff}
+.camview{position:relative;margin-top:8px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:62vh}
+#camVid{width:100%;height:100%;object-fit:cover;display:block}
+.camguide{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.camguide i{width:78%;height:42%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);position:relative}
+.camguide i::after{content:"";position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+.camview.hit .camguide i{border-color:#34c98a}
 .scanbox svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute)}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 
