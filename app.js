@@ -211,7 +211,7 @@ function renderHealth() {
 /* ---------- render: table ---------- */
 function currentList() {
   const T = S().stale, qq = q.trim().toLowerCase();
-  let list = items.filter(i => filter === 'all' || (filter === 'sold' ? !!i.soldDate : filter === 'stale' ? !i.soldDate && ageOf(i) >= T : !i.soldDate));
+  let list = items.filter(i => filter === 'all' || (filter === 'sold' ? !!i.soldDate : filter === 'stale' ? !i.soldDate && ageOf(i) >= T : filter === 'noloc' ? unshelved(i) : !i.soldDate));
   // Typing a bin exactly (e.g. "a1") shows just that bin; anything else searches every field.
   // Typing a person's name exactly shows just the items you're selling for them.
   const binHit = qq && items.some(i => binOf(i.bin).toLowerCase() === qq);
@@ -224,19 +224,38 @@ function currentList() {
   else if (qq) list = list.filter(i => [i.sku, i.bin, i.title, i.category, i.source, i.owner, lotName(i), i.notes].join(' ').toLowerCase().includes(qq));
   return list.sort(filter === 'sold' ? (a, b) => String(b.soldDate).localeCompare(a.soldDate) : (a, b) => String(b.boughtDate).localeCompare(a.boughtDate) || String(b.sku).localeCompare(a.sku));
 }
+// "No location" list: type a location on a row and press Enter (or leave the box) to put it away. The next row's box gets the cursor.
+let setlocBusy = false;
+async function setLoc(el, next) {
+  const v = binOf(el.value), it = data.items.find(i => i.id === el.dataset.setloc);
+  if (!v || !it || setlocBusy) return;
+  setlocBusy = true;
+  const k = [...document.querySelectorAll('.setloc')].indexOf(el);
+  it.bin = v; it.updatedAt = nowISO();
+  await save();
+  setlocBusy = false;
+  if (next) document.querySelectorAll('.setloc')[k]?.focus();
+  toast(it.title + ' → ' + v, async () => { delete it.bin; it.updatedAt = nowISO(); await save(); }, 'Undo');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.setloc')) { e.preventDefault(); setLoc(e.target, true); } });
+document.addEventListener('change', e => { if (e.target.matches?.('.setloc')) setLoc(e.target, false); });
+// In stock but not put away yet (the "death pile").
+const unshelved = i => !i.soldDate && !binOf(i.bin);
 function renderTable() {
   document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
+  const nl = items.filter(unshelved).length; $('#nolocN').textContent = nl ? ' (' + nl + ')' : '';
   const T = S().stale, list = currentList();
   $('#count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (q.trim() ? ' matching “' + q.trim() + '”' : '');
   $('#printList').hidden = !list.length;
   if (!list.length) {
-    $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : 'No items here yet. Use “+ Item bought” to add one.') + '</div></td></tr>';
+    $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : filter === 'noloc' ? 'Everything in stock has a ' + lw() + '.' : 'No items here yet. Use “+ Item bought” to add one.') + '</div></td></tr>';
     $('#more').innerHTML = ''; return;
   }
   $('#tbody').innerHTML = list.slice(0, limit).map(i => {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
     const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
-    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '') + '</td>'
+    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '')
+      + (filter === 'noloc' && !demo ? '<input class="setloc" data-setloc="' + esc(i.id) + '" list="bins" maxlength="12" autocomplete="off" placeholder="' + esc(LW()) + '" aria-label="' + esc(LW() + ' for ' + i.title) + '" enterkeyhint="next">' : '') + '</td>'
       + '<td class="ttl">' + (i.photos?.length ? '<img class="tthumb" data-thumb="' + esc(i.photos[0]) + '" data-view="' + esc(i.id) + '" alt="" title="' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '">' : '') + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'

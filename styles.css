@@ -149,6 +149,10 @@ td.r,th.r{text-align:right}
 .pill.lotp{font:inherit;font-size:12px;font-weight:700;padding:1px 8px;margin-left:4px;vertical-align:1px;border:0;cursor:pointer;background:var(--t-lilac);color:var(--c-lilac);min-height:0}
 .pill.lotp:hover{text-decoration:underline}
 .lotinfo{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:14px;padding:12px 14px;background:var(--t-lilac);font-size:14px}
+/* "No location" list: a box on each row to put the item away */
+.setloc{display:block;margin-top:6px;min-height:36px;padding:4px 10px;width:110px;text-transform:uppercase}
+.setloc::placeholder{text-transform:none}
+@media(max-width:600px){.setloc{width:100%;max-width:180px}}
 /* bulk lot item rows */
 .lotrows{display:grid;gap:8px}
 .lrhead,.lrow{display:grid;grid-template-columns:minmax(0,1fr) 128px 92px 116px 84px 36px;gap:8px;align-items:center}
