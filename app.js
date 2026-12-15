@@ -17,7 +17,7 @@ const short = d => MON[d.getMonth()] + ' ' + d.getDate();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const nowISO = () => new Date().toISOString();
 const SUPCATS = ['Shipping supplies','Packaging','Labels & printing','Tools & equipment','Subscriptions & fees','Other'];
-const DEFAULT_SETTINGS = {stale: 60, pct: 13.25, fix: 0.40, prefix: 'IT-'};
+const DEFAULT_SETTINGS = {stale: 60, pct: 13.25, fix: 0.40, prefix: 'IT-', locWord: 'Location'};
 
 /* ---------- state ---------- */
 let data = {app: 'resale-ledger', version: 1, items: [], supplies: [], settings: {...DEFAULT_SETTINGS}, updatedAt: null};
@@ -204,7 +204,7 @@ function renderHealth() {
   $('#aging').innerHTML = groups.map(g => '<div class="row"><span>' + g.l + '</span><div class="bar" title="' + g.k + ' items"><i class="' + g.c + '" style="width:' + (g.k / mx * 100) + '%"></i></div><span class="v num"><b>' + g.k + '</b> · ' + money0(g.v) + '</span></div>').join('');
   $('#staleh').textContent = stale.length ? stale.length + ' item' + (stale.length === 1 ? '' : 's') + ' unsold for ' + T + '+ days' : 'No stale items';
   $('#stalep').textContent = stale.length ? money(staleCap) + ' is sitting in these. Consider a price drop, a relist or an offer to watchers.' : 'Nothing has been waiting longer than ' + T + ' days. You can change that in Settings.';
-  $('#stale').innerHTML = stale.slice(0, 7).map(i => '<li><span class="t">' + esc(i.title) + '<br><small class="mute">' + esc((i.bin ? 'Bin ' + i.bin + ' · ' : '') + i.sku + (ownerOf(i) ? ' · for ' + ownerOf(i) : ' · paid ' + money(n(i.cost)))) + '</small></span><span class="d num">' + ageOf(i) + 'd</span><button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Mark sold</button></li>').join('')
+  $('#stale').innerHTML = stale.slice(0, 7).map(i => '<li><span class="t">' + esc(i.title) + '<br><small class="mute">' + esc((i.bin ? LW() + ' ' + i.bin + ' · ' : '') + i.sku + (ownerOf(i) ? ' · for ' + ownerOf(i) : ' · paid ' + money(n(i.cost)))) + '</small></span><span class="d num">' + ageOf(i) + 'd</span><button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Mark sold</button></li>').join('')
     + (stale.length > 7 ? '<li style="grid-template-columns:1fr"><button class="btn sm ghost" type="button" data-showstale>See all ' + stale.length + ' stale items</button></li>' : '');
 }
 
@@ -236,7 +236,7 @@ function renderTable() {
   $('#tbody').innerHTML = list.slice(0, limit).map(i => {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
     const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
-    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="Bin">' + esc(i.bin) + '</span>' : '') + '</td>'
+    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '') + '</td>'
       + '<td class="ttl">' + (i.photos?.length ? '<img class="tthumb" data-thumb="' + esc(i.photos[0]) + '" data-view="' + esc(i.id) + '" alt="" title="' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '">' : '') + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
@@ -337,8 +337,18 @@ function renderData() {
     : 'Saved' + (linked ? ' to ' + fileHandle.name : ' on this computer') + (when ? ' · ' + when.toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '');
 }
 
+// What this person calls the place an item is kept: Location (default), Bin, Shelf, Tote… set in Settings.
+// The data field stays "bin"; only the word on screen changes.
+const LW = () => { const w = String(S().locWord || '').trim() || 'Location'; return w[0].toUpperCase() + w.slice(1); };
+const lw = () => LW().toLowerCase();
+function applyLW() {
+  document.querySelectorAll('[data-lw]').forEach(el => { el.textContent = el.dataset.lw === 'low' ? lw() : LW(); });
+  document.querySelectorAll('.lr-b').forEach(el => el.setAttribute('aria-label', LW() + ' for these (blank uses the main ' + lw() + ')'));
+  lotBinHints();
+}
 function apply() {
-  empty = !data.items.length && !data.supplies.length;
+  applyLW();
+  empty =!data.items.length && !data.supplies.length;
   demo = empty && showSample;
   if (demo) { const s = sample(); items = s.items; supplies = s.supplies; }
   else { items = data.items; supplies = data.supplies; }
@@ -651,7 +661,7 @@ function addLotRow(after, r = {}) {
   const el = document.createElement('div'); el.className = 'lrow';
   el.innerHTML = '<input class="lr-t" placeholder="Dell OptiPlex desktop" aria-label="Item" maxlength="120" enterkeyhint="next">'
     + '<div class="qty"><button type="button" data-q="-1" aria-label="One fewer">−</button><input class="lr-q num" type="number" min="1" max="' + MAXQ + '" step="1" inputmode="numeric" value="1" aria-label="How many"><button type="button" data-q="1" aria-label="One more">+</button></div>'
-    + '<input class="lr-b" list="bins" maxlength="12" autocomplete="off" aria-label="Bin for these (blank uses the lot’s bin)">'
+    + '<input class="lr-b" list="bins" maxlength="12" autocomplete="off" aria-label="' + esc(LW() + ' for these (blank uses the main ' + lw() + ')') + '">'
     + '<input class="lr-e num" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Worth each" aria-label="Worth each">'
     + '<span class="lr-c num" aria-live="polite"></span>'
     + '<button type="button" class="lrdel" aria-label="Remove this item">×</button>';
@@ -664,7 +674,7 @@ function addLotRow(after, r = {}) {
   return el;
 }
 // A row's bin box shows the lot's bin faintly, so blank clearly means "same as the lot".
-function lotBinHints() { const b = binOf($('#l_bin').value); for (const el of document.querySelectorAll('#lotRows .lr-b')) el.placeholder = b || 'Bin'; }
+function lotBinHints() { const b = binOf($('#l_bin').value); for (const el of document.querySelectorAll('#lotRows .lr-b')) el.placeholder = b || LW(); }
 $('#l_bin').addEventListener('input', lotBinHints);
 // "x19 Dell desktops" typed in the item box counts as 19 right away, before it's tidied into How many.
 const lotRowsRead = () => [...document.querySelectorAll('#lotRows .lrow')].map(el => {
@@ -687,7 +697,7 @@ function renderLot() {
       ? 'You’ve made back the ' + money(n(lot.total)) + ' and are ' + money(back - n(lot.total)) + ' ahead.'
       : 'Made back ' + money(back) + ' of ' + money(n(lot.total)) + (n(lot.total) ? ' (' + Math.round(back / n(lot.total) * 100) + '%)' : '') + '.');
     const focus = document.activeElement?.dataset?.est;
-    $('#lotList').innerHTML = have.map((i, k) => '<div class="irow"><span class="t">' + esc(i.title) + '<small>' + esc(i.sku + ' · ' + (i.bin ? 'bin ' + i.bin + ' · ' : '') + (i.soldDate ? 'sold for ' + money(payoutOf(i)) : 'in stock') + ' · cost ' + money(costs[k])) + '</small></span>'
+    $('#lotList').innerHTML = have.map((i, k) => '<div class="irow"><span class="t">' + esc(i.title) + '<small>' + esc(i.sku + ' · ' + (i.bin ? lw() + ' ' + i.bin + ' · ' : '') + (i.soldDate ? 'sold for ' + money(payoutOf(i)) : 'in stock') + ' · cost ' + money(costs[k])) + '</small></span>'
       + (split === 'value' ? '<label class="estin">Worth about<input type="number" min="0" step="0.01" inputmode="decimal" data-est="' + esc(i.id) + '" value="' + (est(i.id) || '') + '" placeholder="avg"></label>' : '<span class="num r">' + money(costs[k]) + '</span>') + '</div>').join('');
     if (focus) { const el = $('#lotList input[data-est="' + focus + '"]'); if (el) { el.focus(); const v = el.value; el.value = ''; el.value = v; } }
   }
@@ -906,11 +916,11 @@ function setTheme(t) {
 }
 setTheme(getTheme());
 $('#t_theme').addEventListener('change', e => setTheme(e.target.value));
-$('#settingsBtn').addEventListener('click', () => { $('#t_stale').value = S().stale; $('#t_prefix').value = S().prefix; $('#t_theme').value = $('#t_theme').dataset.was = getTheme(); $('#setDlg').showModal(); });
+$('#settingsBtn').addEventListener('click', () => { $('#t_stale').value = S().stale; $('#t_prefix').value = S().prefix; $('#t_loc').value = LW(); $('#t_theme').value = $('#t_theme').dataset.was = getTheme(); $('#setDlg').showModal(); });
 $('#setDlg').addEventListener('close', () => { if ($('#setDlg').returnValue !== 'saved' && $('#t_theme').dataset.was) setTheme($('#t_theme').dataset.was); $('#setDlg').returnValue = ''; });
 $('#setForm').addEventListener('submit', async e => {
   e.preventDefault();
-  data.settings = {...S(), stale: Math.max(1, Math.round(n($('#t_stale').value)) || 60), prefix: ($('#t_prefix').value.trim() || 'IT-').toUpperCase()};
+  data.settings = {...S(), stale: Math.max(1, Math.round(n($('#t_stale').value)) || 60), prefix: ($('#t_prefix').value.trim() || 'IT-').toUpperCase(), locWord: $('#t_loc').value.trim().slice(0, 16) || 'Location'};
   setTheme($('#t_theme').value);
   $('#setDlg').close('saved');
   await save(); toast('Settings saved');
@@ -1038,7 +1048,7 @@ function renderImport() {
     const o = i => '<option value="' + esc(i.id) + '"' + (l.target === i.id ? ' selected' : '') + '>' + esc((i.bin ? i.bin + ' · ' : '') + i.sku + ' · ' + i.title) + '</option>';
     return '<option value="">Skip this sale</option><option value="new"' + (l.target === 'new' ? ' selected' : '') + '>Add as a new item (cost $0, fill in later)</option>'
       + (sug.length ? '<optgroup label="Looks like">' + sug.map(o).join('') + '</optgroup>' : '')
-      + (bin.length ? '<optgroup label="' + esc('In bin ' + l.bin) + '">' + bin.map(o).join('') + '</optgroup>' : '')
+      + (bin.length ? '<optgroup label="' + esc('In ' + lw() + ' ' + l.bin) + '">' + bin.map(o).join('') + '</optgroup>' : '')
       + (rest.length ? '<optgroup label="Your items in stock">' + rest.map(o).join('') + '</optgroup>' : '');
   };
   const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'Label ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'you got ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';

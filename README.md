@@ -37,16 +37,18 @@ Two things keep it safe:
 
 > ⚠️ If you clear your browser's site data, or uninstall the app and choose to remove its data, anything not saved to a file or backup is gone. Link a file or download a backup regularly.
 
-## Bins and the eBay custom label
+## Locations and the eBay custom label
 
-Give each item a **Bin or location** (like `A1`) to record where it's stored. New items start in the same bin as the last one you added.
+Give each item a **Location** (like `A1`) to record where it's stored. New items start in the same location as the last one you added.
 
-The item form shows the exact text to paste into the eBay listing's **Custom label (SKU)**: the bin, then the app SKU, like `A1 IT-0042`. Click **Copy** and paste it on eBay.
+Call it whatever fits how you store things: in **Settings**, change "What do you call the place an item is kept?" to Bin, Shelf, Tote, Box or any word you like, and the whole app uses it.
 
-- When it sells, eBay shows `A1` first, so you know which bin to open.
-- The importer reads `IT-0042` from the label to match the sale, even if the item has since moved bins.
-- Older listings labelled only `A1` still work: the importer suggests items in that bin with a similar title.
-- Type a bin (like `a1`) in the search box to see everything in it. Printed labels show the bin in a black tag.
+The item form shows the exact text to paste into the eBay listing's **Custom label (SKU)**: the location, then the app SKU, like `A1 IT-0042`. Click **Copy** and paste it on eBay.
+
+- When it sells, eBay shows `A1` first, so you know where to look.
+- The importer reads `IT-0042` from the label to match the sale, even if the item has since moved.
+- Older listings labelled only `A1` still work: the importer suggests items in that location with a similar title.
+- Type a location (like `a1`) in the search box to see everything in it. Printed labels show the location in a black tag.
 
 ## Bulk lots
 
@@ -61,7 +63,7 @@ Cisco 2960 switch, 40
 Box of cables
 ```
 
-- Each row has its own **Bin**, so the hard drives can go in A3 while the computers sit on shelf 2. Leave it blank to use the lot's main bin.
+- Each row has its own **Location**, so the hard drives can go in A3 while the computers sit on shelf 2. Leave it blank to use the lot's main location.
 - A pile of mixed stuff, like 300 things from a flea market? Leave the item name blank and set **How many**. Each item is named after the lot ("Flea market Dec 14 #12") and you can rename it when you list it.
 - `10x`, `x10` or `10 x` at the start (or `x10` at the end) makes ten of the same item.
 - **Evenly** gives every item the same cost ($650 ÷ 13 = $50 each).

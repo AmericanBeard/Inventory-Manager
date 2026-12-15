@@ -65,7 +65,7 @@
 
 <section class="band" id="health" aria-labelledby="hh">
   <div class="wrap">
-    <h2 id="hh">Inventory on the shelf</h2>
+    <h2 id="hh">Inventory on hand</h2>
     <div class="stats" id="stats"></div>
     <div class="health">
       <div>
@@ -206,7 +206,7 @@
     </div>
     <div class="g2">
       <label>Listed price<input id="f_list" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
-      <label>Bin or location<input id="f_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
+      <label><span data-lw>Location</span><input id="f_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
     </div>
     <div class="g2">
       <label>SKU (on the barcode)<input id="f_sku" required></label>
@@ -228,7 +228,7 @@
         <div class="calc"><span class="mute" id="f_profitL">Profit on this item</span><b id="f_profit">$0.00</b></div>
       </div>
     </div>
-    <label>Notes<textarea id="f_notes" placeholder="Condition, storage bin, anything useful"></textarea></label>
+    <label>Notes<textarea id="f_notes" placeholder="Condition, flaws, anything useful"></textarea></label>
     <div class="dfoot">
       <div><button class="btn danger ghost" type="button" id="delItem">Delete</button><button class="btn ghost" type="button" id="labelFromItem">Barcode label</button></div>
       <div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>
@@ -251,7 +251,7 @@
       <label>Category<input id="l_cat" list="cats" placeholder="Electronics"></label>
     </div>
     <div class="g2">
-      <label>Main bin or shelf<input id="l_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
+      <label><span>Main <span data-lw="low">location</span></span><input id="l_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
       <label>Split the cost<select id="l_split"><option value="even">Evenly</option><option value="value">By estimated value</option></select></label>
     </div>
     <div id="lotHave" hidden>
@@ -261,10 +261,10 @@
     </div>
     <div class="lotrows">
       <h3 id="l_newL">What's in the lot</h3>
-      <div class="lrhead" aria-hidden="true"><span>Item</span><span>How many</span><span>Bin</span><span class="lr-ecol">Worth each</span><span class="lr-ccol">Cost each</span><span></span></div>
+      <div class="lrhead" aria-hidden="true"><span>Item</span><span>How many</span><span data-lw>Location</span><span class="lr-ecol">Worth each</span><span class="lr-ccol">Cost each</span><span></span></div>
       <div id="lotRows"></div>
       <div><button class="btn sm" type="button" id="lotAddRow">+ Add another item</button></div>
-      <p class="mute" style="font-size:14px" id="lotTip"><b>Bin</b> left blank uses the main bin. For a pile of mixed stuff, leave the item name blank and set <b>How many</b>; each is named after the lot, like “Flea market #12”. You can also paste a list, one item per line.</p>
+      <p class="mute" style="font-size:14px" id="lotTip"><b data-lw>Location</b> left blank uses the main <span data-lw="low">location</span>. For a pile of mixed stuff, leave the item name blank and set <b>How many</b>; each is named after the lot, like “Flea market #12”. You can also paste a list, one item per line.</p>
     </div>
     <div class="calc" id="lotSum"></div>
     <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delLot">Delete lot</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="lotSave">Save</button></div></div>
@@ -320,6 +320,8 @@
     <div class="dh"><h3 id="setTitle">Settings</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <label>Call an item stale after this many days unsold<input id="t_stale" type="number" min="1" step="1"></label>
     <label>SKU prefix<input id="t_prefix" maxlength="8" placeholder="IT-"></label>
+    <label>What do you call the place an item is kept?<input id="t_loc" list="locwords" maxlength="16" placeholder="Location" autocomplete="off"></label>
+    <datalist id="locwords"><option value="Location"><option value="Bin"><option value="Shelf"><option value="Tote"><option value="Box"><option value="Rack"><option value="Drawer"><option value="Room"></datalist>
     <label>Look<select id="t_theme"><option value="light">Light</option><option value="dark">Dark</option><option value="auto">Match this device's dark mode</option></select></label>
     <p class="mute" style="font-size:14px">Paying for an eBay Store or other monthly fees? Log them under Supply costs → Subscriptions &amp; fees so they come off your profit.</p>
     <div class="dfoot"><div></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></div>
