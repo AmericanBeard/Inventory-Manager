@@ -123,6 +123,21 @@ body[data-view=inv] #inventory{min-height:calc(100vh - 80px)}
 .pnrow b.out{color:var(--mute)}.pnrow b.win{color:var(--c-mint)}.pnrow b.loss{color:var(--red)}
 .pnrow.tot{border-top:1px solid var(--line);padding-top:12px}.pnrow.tot .pl{font-size:16px}.pnrow.tot b{font-size:18px}
 .pnlempty{padding:24px 0}
+.pnlfoot{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px;font-size:14px}
+.pnlempty+.pnlfoot{border-top:0}
+.linkbtn{background:none;border:0;padding:0;min-height:0;font:inherit;font-weight:600;color:var(--blueink);cursor:pointer;text-align:left}
+.linkbtn:hover{text-decoration:underline}
+.pnrow .pl .linkbtn{font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
+/* customize dashboard */
+#dashBtn{display:inline-flex;align-items:center;gap:6px}
+.herotop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.dashopts{display:grid;gap:10px}
+body.no-kpis #kpis,body.no-pnl .chartbox,body.no-markets #markets,body.no-stats #stats,body.no-aging .health>div:first-child,body.no-stale .health>div:last-child,body.no-supplies #supplies,body.no-people #people{display:none}
+body.no-aging .health,body.no-stale .health{grid-template-columns:minmax(0,1fr)}
+body.no-stats.no-aging.no-stale #health{display:none}
+body.no-pnl .herogrid{grid-template-columns:minmax(0,1fr)}
+#secBody h2{display:none}
+#secBody .wrap{max-width:none}
 :root{--k-rev:light-dark(#c9d3fb,#3a4473);--k-out:light-dark(#f4c9a8,#6b4a33);--k-net:light-dark(#4fbf8b,#5fd39c);--k-neg:light-dark(#e8798d,#f08a9c)}
 @media(max-width:600px){.pnrow{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.pnrow .ptrack{grid-column:1/-1;grid-row:2}}
 .demo{margin-top:18px;background:var(--glass);border-radius:12px;padding:10px 14px;font-size:15px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
@@ -362,3 +377,15 @@ dialog form{padding:22px;display:grid;gap:14px}
 }
 .via{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 #markets{background:light-dark(#eef8f3,#152019)}
+.pnlfoot:empty{display:none}
+/* Phones: keep logo, pages and + Add on one line, and the period tabs on one line */
+@media(max-width:600px){
+  header.top .wrap{gap:8px}
+  .views a{padding:0 9px;font-size:14px}
+  #addBtn{padding-inline:12px}
+  .herotop{flex-wrap:nowrap;gap:6px}
+  .tabs{flex-wrap:nowrap;flex:1;min-width:0}
+  .tabs button{padding:0 4px;flex:1;font-size:14px;min-height:36px}
+  #dashBtn{padding:0;width:40px;justify-content:center;flex:none}#dashBtn span{display:none}
+}
+@media(max-width:360px){#invN{display:none}}

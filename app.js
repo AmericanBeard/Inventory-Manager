@@ -189,15 +189,19 @@ function renderMarkets(a, b) {
 function drawPnl(m) {
   const cost = m.mine - m.net - m.sup; // what you paid for the items you sold
   const steps = [['Money received', m.rev, 'rev', m.count + ' item' + (m.count === 1 ? '' : 's') + ' sold']];
-  if (m.theirs > .004) steps.push(['Their share', -m.theirs, 'out', 'Owed to people you sell for']);
-  steps.push(['What you paid', -cost, 'out', 'For the items you sold'], ['Supplies and fees', -m.sup, 'out', 'Mailers, tape, store fees…']);
-  let run = 0; const bars = steps.map(([l, v, c, note]) => { const from = run; run += v; return {l, v, c, note, a: Math.min(from, run), b: Math.max(from, run)}; });
+  if (m.theirs > .004) steps.push(['Their share', -m.theirs, 'out', 'For people you sell for', 'people']);
+  steps.push(['What you paid', -cost, 'out', 'For the items you sold'], ['Supplies and fees', -m.sup, 'out', 'See or add supplies', 'supplies']);
+  let run = 0; const bars = steps.map(([l, v, c, note, open]) => { const from = run; run += v; return {l, v, c, note, open, a: Math.min(from, run), b: Math.max(from, run)}; });
   bars.push({l: m.net < 0 ? 'Loss' : 'Profit', v: m.net, c: m.net < 0 ? 'loss' : 'win', note: m.net < 0 ? 'Costs were more than you received' : m.mine > 0 ? Math.round(m.net / m.mine * 100) + '% margin' : '', a: Math.min(0, m.net), b: Math.max(0, m.net), total: true});
   const lo = Math.min(0, ...bars.map(x => x.a)), hi = Math.max(1, ...bars.map(x => x.b)), pc = v => (v - lo) / (hi - lo) * 100;
-  if (!m.count && !m.sup) { $('#pnl').innerHTML = '<p class="mute pnlempty">No sales or costs ' + NAMES[period][0] + ' yet.</p>'; return; }
-  $('#pnl').innerHTML = bars.map(x => '<div class="pnrow' + (x.total ? ' tot' : '') + '"><span class="pl">' + esc(x.l) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>'
+  // Money you still owe people you sell for, from any period.
+  const owed = people().filter(p => p.owed > .004), owedT = owed.reduce((t, p) => t + p.owed, 0);
+  const foot = '<div class="pnlfoot">' + (owed.length ? '<button type="button" class="linkbtn" data-opensec="people">You owe ' + esc(owed.length === 1 ? owed[0].name : owed.length + ' people') + ' <b class="num">' + money(owedT) + '</b></button>' : items.some(ownerOf) ? '<button type="button" class="linkbtn" data-opensec="people">Selling for others</button>' : '')
+    + '</div>';
+  if (!m.count && !m.sup) { $('#pnl').innerHTML = '<p class="mute pnlempty">No sales or costs ' + NAMES[period][0] + ' yet.</p>' + foot.replace('</div>', '<button type="button" class="linkbtn" data-opensec="supplies">Supplies and fees</button></div>'); return; }
+  $('#pnl').innerHTML = bars.map(x => '<div class="pnrow' + (x.total ? ' tot' : '') + '"><span class="pl">' + (x.open ? '<button type="button" class="linkbtn" data-opensec="' + x.open + '">' + esc(x.l) + '</button>' : esc(x.l)) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>'
     + '<div class="ptrack"><i class="' + x.c + '" style="left:' + pc(x.a) + '%;width:' + Math.max(.6, pc(x.b) - pc(x.a)) + '%"></i></div>'
-    + '<b class="num ' + x.c + '">' + (x.v < 0 ? '−' + money(-x.v) : money(x.v)) + '</b></div>').join('');
+    + '<b class="num ' + x.c + '">' + (x.v < 0 ? '−' + money(-x.v) : money(x.v)) + '</b></div>').join('') + foot;
 }
 
 /* ---------- render: stock health ---------- */
@@ -1171,6 +1175,8 @@ document.addEventListener('click', e => {
   if (v) { const it = items.find(i => i.id === v.dataset.view); if (it) viewPhotos(it.photos, 0); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-close')) { b.closest('dialog').close(); return; }
+  if (b.dataset.opensec) { openSection(b.dataset.opensec); return; }
+  if (b.hasAttribute('data-opendash')) { openDash(); return; }
   const byId = id => items.find(i => i.id === id);
   if (b.dataset.sell) openItem(byId(b.dataset.sell), true);
   else if (b.dataset.edit) openItem(byId(b.dataset.edit));
@@ -1184,7 +1190,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.lotopen) openLot(lotById(b.dataset.lotopen));
   else if (b.dataset.payowner){ if (demo) toast(SAMPLE_MSG); else payOwner(b.dataset.payowner); }
   else if (b.dataset.stmt) statement(b.dataset.stmt);
-  else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = PAGE; renderTable(); goInventory(); }
+  else if (b.dataset.showowner) { if ($('#secDlg').open) $('#secDlg').close(); q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = PAGE; renderTable(); goInventory(); }
 });
 $('#demoBtn').addEventListener('click', () => { showSample = !showSample; try { localStorage.setItem('rl_sample', showSample ? '1' : '0'); } catch (x) {} apply(); });
 // + Add opens a small menu: item, bulk lot or supply cost.
@@ -1201,6 +1207,36 @@ addMenu.addEventListener('keydown', e => {
 $('#addItem').addEventListener('click', () => openItem());
 $('#addSupply').addEventListener('click', () => openSupply());
 $('#addSupply2').addEventListener('click', () => openSupply());
+
+/* ---------- dashboard: show or hide parts, and open sections in a window ---------- */
+// key, label, shown by default. Saved per device, like the light/dark look.
+const DASH = [['kpis', 'Sales numbers (money received, items sold, margin…)', true], ['pnl', 'Profit and loss', true], ['markets', 'Where you sell', true],
+  ['stats', 'Inventory on hand totals', true], ['aging', 'How long items have been waiting', true], ['stale', 'Stale items', true],
+  ['supplies', 'Supplies and fees', false], ['people', 'Selling for others', false]];
+const dashPrefs = () => { try { return JSON.parse(localStorage.getItem('rl_dash')) || {}; } catch (x) { return {}; } };
+const dashOn = k => { const p = dashPrefs(); return k in p ? !!p[k] : DASH.find(d => d[0] === k)[2]; };
+function applyDash() {
+  for (const [k] of DASH) document.body.classList.toggle('no-' + k, !dashOn(k));
+}
+function openDash() {
+  $('#dashOpts').innerHTML = DASH.map(([k, l]) => '<label class="toggle"><input type="checkbox" data-dashk="' + k + '"' + (dashOn(k) ? ' checked' : '') + '> ' + esc(l) + '</label>').join('');
+  $('#dashDlg').showModal();
+}
+$('#dashBtn').addEventListener('click', openDash);
+$('#dashOpts').addEventListener('change', e => { const k = e.target.dataset.dashk; if (!k) return; const p = dashPrefs(); p[k] = e.target.checked; try { localStorage.setItem('rl_dash', JSON.stringify(p)); } catch (x) {} applyDash(); });
+$('#dashReset').addEventListener('click', () => { try { localStorage.removeItem('rl_dash'); } catch (x) {} applyDash(); openDash(); });
+applyDash();
+// Supplies and Selling for others open in a window. Their content moves into it and back again on close.
+let secHome = null;
+function openSection(id) {
+  const sec = $('#' + id), wrap = sec.querySelector('.wrap') || secHome?.wrap;
+  if ($('#secDlg').open) $('#secDlg').close();
+  secHome = {sec, wrap};
+  $('#secTitle').textContent = sec.querySelector('h2').textContent;
+  $('#secBody').append(wrap);
+  $('#secDlg').showModal();
+}
+$('#secDlg').addEventListener('close', () => { if (secHome) { secHome.sec.append(secHome.wrap); secHome = null; } });
 $('#scan').addEventListener('input', e => { q = e.target.value; limit = PAGE; renderTable(); if (q.trim()) goInventory(); });
 // Two pages: the dashboard (sales, inventory on hand, supplies…) and the full item list at #inventory.
 function routeView() {
