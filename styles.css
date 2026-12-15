@@ -48,6 +48,14 @@ header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--b
 header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding-block:10px}
 /* + Add menu */
 .addwrap{position:relative}
+/* Mark sold: only the summary and the sale fields */
+.sellsum{display:none}
+#itemDlg.selling .sellsum{display:block;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.sellsum b{display:block;font-size:17px}
+.sellsum small{color:var(--mute);font-size:14px}
+#itemDlg.selling form>:not(.dh,.sellsum,.soldbox,.dfoot),#itemDlg.selling .soldbox>.toggle,#itemDlg.selling #delItem,#itemDlg.selling #labelFromItem{display:none!important}
+#itemDlg:not(.selling) #allDetails{display:none}
+#itemDlg.selling{width:min(460px,calc(100vw - 24px))}
 #addBtn{padding-inline:18px}
 .addmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:250px;display:grid;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgb(0 0 0/.14)}
 .addmenu[hidden]{display:none}

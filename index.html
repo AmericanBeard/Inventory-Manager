@@ -192,6 +192,7 @@
 <dialog id="itemDlg" aria-labelledby="itemTitle">
   <form id="itemForm" method="dialog">
     <div class="dh"><h3 id="itemTitle">Item bought</h3><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div class="sellsum" id="sellSum"></div>
     <label>What is it<input id="f_title" required placeholder="Nike Air Max 90, size 10"></label>
     <div class="photos" id="f_photos" aria-label="Photos"></div>
     <input type="file" id="phCam" accept="image/*" capture="environment" hidden>
@@ -235,7 +236,7 @@
     </div>
     <label>Notes<textarea id="f_notes" placeholder="Condition, flaws, anything useful"></textarea></label>
     <div class="dfoot">
-      <div><button class="btn danger ghost" type="button" id="delItem">Delete</button><button class="btn ghost" type="button" id="labelFromItem">Barcode label</button></div>
+      <div><button class="btn danger ghost" type="button" id="delItem">Delete</button><button class="btn ghost" type="button" id="labelFromItem">Barcode label</button><button class="btn ghost" type="button" id="allDetails">Edit details</button></div>
       <div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>
     </div>
   </form>

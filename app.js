@@ -518,9 +518,15 @@ function openItem(it, sell) {
   if (lot) $('#lotInfoMsg').innerHTML = 'Part of the lot <b>' + esc(lot.name) + '</b>. Its ' + esc(money(n(lot.total))) + ' is split ' + (lot.split === 'value' ? 'by value' : 'evenly') + ' across ' + cnt + ' item' + (cnt === 1 ? '' : 's') + ', so the cost is set there.';
   $('#delItem').hidden = !it; $('#labelFromItem').hidden = !it;
   setSold(!!it?.soldDate || !!sell);
+  // Marking an item sold only needs the money and the date. "Edit details" shows the rest.
+  const quick = !!(sell && it && !it.soldDate);
+  $('#itemDlg').classList.toggle('selling', quick);
+  $('#itemForm [type=submit]').textContent = quick ? 'Mark sold' : 'Save';
+  if (quick) $('#sellSum').innerHTML = '<b>' + esc(it.title) + '</b><small>' + esc([it.sku, it.bin ? LW() + ' ' + it.bin : '', ownerOf(it) ? 'for ' + ownerOf(it) : 'paid ' + money(n(it.cost))].filter(Boolean).join(' · ')) + '</small>';
   $('#itemDlg').showModal();
   setTimeout(() => (sell ? $('#f_got') : $('#f_title')).focus(), 30);
 }
+$('#allDetails').addEventListener('click', () => { $('#itemDlg').classList.remove('selling'); $('#itemTitle').textContent = 'Edit item'; $('#f_title').focus(); });
 $('#f_sold').addEventListener('change', e => { setSold(e.target.checked); if (e.target.checked) setTimeout(() => $('#f_got').focus(), 0); });
 ['#f_got', '#f_cost'].forEach(s => $(s).addEventListener('input', calcProfit));
 $('#itemForm').addEventListener('submit', async e => {
