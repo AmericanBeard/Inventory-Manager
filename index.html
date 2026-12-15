@@ -251,7 +251,7 @@
       <label>Category<input id="l_cat" list="cats" placeholder="Electronics"></label>
     </div>
     <div class="g2">
-      <label>Bin or location<input id="l_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
+      <label>Main bin or shelf<input id="l_bin" list="bins" placeholder="A1" autocomplete="off" maxlength="12"></label>
       <label>Split the cost<select id="l_split"><option value="even">Evenly</option><option value="value">By estimated value</option></select></label>
     </div>
     <div id="lotHave" hidden>
@@ -261,10 +261,10 @@
     </div>
     <div class="lotrows">
       <h3 id="l_newL">What's in the lot</h3>
-      <div class="lrhead" aria-hidden="true"><span>Item</span><span>How many</span><span class="lr-ecol">Worth each</span><span class="lr-ccol">Cost each</span><span></span></div>
+      <div class="lrhead" aria-hidden="true"><span>Item</span><span>How many</span><span>Bin</span><span class="lr-ecol">Worth each</span><span class="lr-ccol">Cost each</span><span></span></div>
       <div id="lotRows"></div>
       <div><button class="btn sm" type="button" id="lotAddRow">+ Add another item</button></div>
-      <p class="mute" style="font-size:14px" id="lotTip">A pile of mixed stuff? Leave the item name blank and set <b>How many</b>. Each one is named after the lot, like “Flea market #12”, and you can rename it when you list it. Have a list already? Paste it into an item box, one item per line.</p>
+      <p class="mute" style="font-size:14px" id="lotTip"><b>Bin</b> left blank uses the main bin. For a pile of mixed stuff, leave the item name blank and set <b>How many</b>; each is named after the lot, like “Flea market #12”. You can also paste a list, one item per line.</p>
     </div>
     <div class="calc" id="lotSum"></div>
     <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delLot">Delete lot</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="lotSave">Save</button></div></div>

@@ -632,7 +632,7 @@ function parseLotLine(line) {
   return {title: line, qty: Math.min(MAXQ, Math.max(1, qty || 1)), est};
 }
 // Rows -> one entry per physical item, which is what the cost gets split across.
-const lotUnits = rows => rows.flatMap(r => Array.from({length: r.qty}, () => ({title: r.title, est: r.est})));
+const lotUnits = rows => rows.flatMap(r => Array.from({length: r.qty}, () => ({title: r.title, est: r.est, bin: r.bin})));
 let lotEditing = null;
 function openLot(lot) {
   if (demo) { toast(SAMPLE_MSG); return; }
@@ -651,20 +651,26 @@ function addLotRow(after, r = {}) {
   const el = document.createElement('div'); el.className = 'lrow';
   el.innerHTML = '<input class="lr-t" placeholder="Dell OptiPlex desktop" aria-label="Item" maxlength="120" enterkeyhint="next">'
     + '<div class="qty"><button type="button" data-q="-1" aria-label="One fewer">−</button><input class="lr-q num" type="number" min="1" max="' + MAXQ + '" step="1" inputmode="numeric" value="1" aria-label="How many"><button type="button" data-q="1" aria-label="One more">+</button></div>'
+    + '<input class="lr-b" list="bins" maxlength="12" autocomplete="off" aria-label="Bin for these (blank uses the lot’s bin)">'
     + '<input class="lr-e num" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Worth each" aria-label="Worth each">'
     + '<span class="lr-c num" aria-live="polite"></span>'
     + '<button type="button" class="lrdel" aria-label="Remove this item">×</button>';
   el.querySelector('.lr-t').value = r.title || '';
   el.querySelector('.lr-q').value = r.qty || 1;
+  el.querySelector('.lr-b').value = r.bin || '';
   el.querySelector('.lr-e').value = r.est || '';
   after ? after.after(el) : $('#lotRows').append(el);
+  lotBinHints();
   return el;
 }
+// A row's bin box shows the lot's bin faintly, so blank clearly means "same as the lot".
+function lotBinHints() { const b = binOf($('#l_bin').value); for (const el of document.querySelectorAll('#lotRows .lr-b')) el.placeholder = b || 'Bin'; }
+$('#l_bin').addEventListener('input', lotBinHints);
 // "x19 Dell desktops" typed in the item box counts as 19 right away, before it's tidied into How many.
 const lotRowsRead = () => [...document.querySelectorAll('#lotRows .lrow')].map(el => {
   const raw = el.querySelector('.lr-t').value.trim(), p = parseLotLine(raw), typed = p && p.title !== raw;
   return {el, title: typed ? p.title : raw, qty: typed && p.qty > 1 ? p.qty : Math.min(MAXQ, Math.max(1, Math.round(n(el.querySelector('.lr-q').value)) || 1)),
-    est: n(el.querySelector('.lr-e').value) || (typed ? p.est : 0)};
+    est: n(el.querySelector('.lr-e').value) || (typed ? p.est : 0), bin: binOf(el.querySelector('.lr-b').value)};
 }).filter(r => r.title || r.qty > 1); // a blank name with How many above 1 is a pile of mixed items, named after the lot
 function renderLot() {
   const split = $('#l_split').value, total = n($('#l_total').value), lot = lotEditing;
@@ -681,7 +687,7 @@ function renderLot() {
       ? 'You’ve made back the ' + money(n(lot.total)) + ' and are ' + money(back - n(lot.total)) + ' ahead.'
       : 'Made back ' + money(back) + ' of ' + money(n(lot.total)) + (n(lot.total) ? ' (' + Math.round(back / n(lot.total) * 100) + '%)' : '') + '.');
     const focus = document.activeElement?.dataset?.est;
-    $('#lotList').innerHTML = have.map((i, k) => '<div class="irow"><span class="t">' + esc(i.title) + '<small>' + esc(i.sku + ' · ' + (i.soldDate ? 'sold for ' + money(payoutOf(i)) : 'in stock') + ' · cost ' + money(costs[k])) + '</small></span>'
+    $('#lotList').innerHTML = have.map((i, k) => '<div class="irow"><span class="t">' + esc(i.title) + '<small>' + esc(i.sku + ' · ' + (i.bin ? 'bin ' + i.bin + ' · ' : '') + (i.soldDate ? 'sold for ' + money(payoutOf(i)) : 'in stock') + ' · cost ' + money(costs[k])) + '</small></span>'
       + (split === 'value' ? '<label class="estin">Worth about<input type="number" min="0" step="0.01" inputmode="decimal" data-est="' + esc(i.id) + '" value="' + (est(i.id) || '') + '" placeholder="avg"></label>' : '<span class="num r">' + money(costs[k]) + '</span>') + '</div>').join('');
     if (focus) { const el = $('#lotList input[data-est="' + focus + '"]'); if (el) { el.focus(); const v = el.value; el.value = ''; el.value = v; } }
   }
@@ -760,7 +766,7 @@ $('#lotForm').addEventListener('submit', async e => {
   const tag = lot.name + ' #', esc_ = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let num = Math.max(0, ...lotItems(lot.id).map(i => +((String(i.title).match(new RegExp('^' + esc_ + '(\\d+)$')) || [])[1] || 0)));
   fresh.forEach((f, k) => {
-    const it = clean({id: uid(), sku: nextSku(), title: f.title || tag + (++num), category: lot.category, source: lot.source, bin: lot.bin, boughtDate: lot.date, cost: 0, lot: lot.id, est: f.est || null,
+    const it = clean({id: uid(), sku: nextSku(), title: f.title || tag + (++num), category: lot.category, source: lot.source, bin: f.bin || lot.bin, boughtDate: lot.date, cost: 0, lot: lot.id, est: f.est || null,
       createdAt: new Date(t0 + k).toISOString(), updatedAt: nowISO()});
     data.items.push(it); added.push(it);
   });

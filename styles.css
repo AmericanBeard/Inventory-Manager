@@ -151,12 +151,13 @@ td.r,th.r{text-align:right}
 .lotinfo{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:14px;padding:12px 14px;background:var(--t-lilac);font-size:14px}
 /* bulk lot item rows */
 .lotrows{display:grid;gap:8px}
-.lrhead,.lrow{display:grid;grid-template-columns:minmax(0,1fr) 128px 116px 84px 36px;gap:8px;align-items:center}
+.lrhead,.lrow{display:grid;grid-template-columns:minmax(0,1fr) 128px 92px 116px 84px 36px;gap:8px;align-items:center}
 .lrhead{font-size:13px;font-weight:600;color:var(--mute);margin-top:4px}
-.lrhead span:nth-child(4),.lr-c{text-align:right}
+.lr-ccol,.lr-c{text-align:right}
+.lr-b{text-transform:uppercase}.lr-b::placeholder{text-transform:none}
 .lrow{background:var(--panel);border-radius:12px;padding:6px}
 .lr-c{font-weight:700;white-space:nowrap}
-dialog:not(.byval) :is(.lrhead,.lrow){grid-template-columns:minmax(0,1fr) 128px 84px 36px}
+dialog:not(.byval) :is(.lrhead,.lrow){grid-template-columns:minmax(0,1fr) 128px 92px 84px 36px}
 dialog:not(.byval) :is(.lr-e,.lr-ecol){display:none}
 .qty{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
 .qty button{width:38px;flex:none;border:0;background:none;font-size:20px;font-weight:700;color:var(--blueink);min-height:42px}
@@ -167,9 +168,9 @@ dialog:not(.byval) :is(.lr-e,.lr-ecol){display:none}
 .lrdel:hover{background:var(--t-rose);color:var(--c-rose)}
 @media(max-width:600px){
   .lrhead{display:none}
-  dialog .lrow,dialog:not(.byval) .lrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;grid-template-areas:"t t d" "q c c";padding:8px}
-  dialog.byval .lrow{grid-template-areas:"t t d" "q e e" "c c c"}
-  .lr-t{grid-area:t}.qty{grid-area:q}.lr-e{grid-area:e}.lr-c{grid-area:c}.lrdel{grid-area:d}
+  dialog .lrow,dialog:not(.byval) .lrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;grid-template-areas:"t t d" "q b b" "c c c";padding:8px}
+  dialog.byval .lrow{grid-template-areas:"t t d" "q b b" "e c c"}
+  .lr-t{grid-area:t}.qty{grid-area:q}.lr-b{grid-area:b}.lr-e{grid-area:e}.lr-c{grid-area:c}.lrdel{grid-area:d}
   dialog:not(.byval) .lr-e{display:none}
   .lr-c:not(:empty)::after{content:" each";font-weight:400;color:var(--mute)}
 }

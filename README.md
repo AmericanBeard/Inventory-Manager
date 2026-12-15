@@ -61,6 +61,8 @@ Cisco 2960 switch, 40
 Box of cables
 ```
 
+- Each row has its own **Bin**, so the hard drives can go in A3 while the computers sit on shelf 2. Leave it blank to use the lot's main bin.
+- A pile of mixed stuff, like 300 things from a flea market? Leave the item name blank and set **How many**. Each item is named after the lot ("Flea market Dec 14 #12") and you can rename it when you list it.
 - `10x`, `x10` or `10 x` at the start (or `x10` at the end) makes ten of the same item.
 - **Evenly** gives every item the same cost ($650 ÷ 13 = $50 each).
 - **By estimated value** adds a **Worth each** box to every row (a pasted list uses the number after the comma), so a laptop carries more of the cost than a stick of RAM. Rows without a value count as average.
