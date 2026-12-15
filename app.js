@@ -167,7 +167,7 @@ function renderHero() {
     ['Spent on inventory', money0(m.bought), ''],
     ['Supplies & fees', money0(m.sup), '']];
   $('#kpis').innerHTML = k.map(x => '<div class="kpi"><span class="mute">' + x[0] + '</span><b class="num">' + x[1] + '</b>' + x[2] + '</div>').join('');
-  $('#chartcap').textContent = 'Money received (pale) and net profit (solid), last ' + BUCKETS[period] + ' ' + UNITS[period];
+  $('#chartcap').textContent = 'Last ' + BUCKETS[period] + ' ' + UNITS[period];
   drawChart(); renderMarkets(s, e);
 }
 function renderMarkets(a, b) {
@@ -202,9 +202,9 @@ function drawChart() {
     const x = L + i * bw + gap / 2, w = bw - gap, last = i === N - 1;
     h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="4" class="rev"><title>' + esc(blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
     const py = b.net >= 0 ? y(b.net) : y(0), ph = Math.abs(y(b.net) - y(0));
-    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="3" class="' + (last ? 'now' : b.net < 0 ? 'neg' : 'net') + '" pointer-events="none"/>';
+    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="3" class="' + (b.net < 0 ? 'neg' : 'net') + '" pointer-events="none"/>';
     if ((N - 1 - i) % every === 0) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (last ? ' class="nowt"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
-    if (last && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (w < 60 ? 'end' : 'middle') + '" class="nowv">' + money0(b.net) + '</text>';
+    if (last && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (w < 60 ? 'end' : 'middle') + '" class="nowv' + (b.net < 0 ? ' lossv' : '') + '">' + (b.net < 0 ? '−' + money0(-b.net) : money0(b.net)) + '</text>';
   });
   svg.innerHTML = h;
 }
