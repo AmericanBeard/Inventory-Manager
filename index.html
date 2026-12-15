@@ -289,6 +289,12 @@
       <div><button class="btn sm" type="button" id="lotAddRow">+ Add another item</button></div>
       <p class="mute" style="font-size:14px" id="lotTip">Not put away yet? Leave <b data-lw>Location</b> blank and fill it in on each item later. For a pile of mixed stuff, leave the item name blank and set <b>How many</b>; each is named after the lot, like “Flea market #12”. You can also paste a list, one item per line.</p>
     </div>
+    <details class="lotmove" id="lotMove">
+      <summary>Already added some of it to your inventory? <span id="lotPickN"></span></summary>
+      <p class="mute" style="font-size:14px">Tick the items to move into this lot. They keep their SKU and labels, and their cost becomes a share of the lot’s total.</p>
+      <input id="l_find" type="search" placeholder="Search your items by name or SKU" autocomplete="off" aria-label="Search your items">
+      <div class="ilist" id="lotPick"></div>
+    </details>
     <div class="calc" id="lotSum"></div>
     <div class="dfoot"><div><button class="btn danger ghost" type="button" id="delLot">Delete lot</button></div><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="lotSave">Save</button></div></div>
   </form>

@@ -304,6 +304,14 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .irow .t{font-weight:600}
 .irow small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .irow select{min-height:40px;font-size:16px}
+.lotmove{padding:12px 14px;border-radius:14px;border:1px dashed var(--line)}
+.lotmove summary{cursor:pointer;font-weight:700}
+.lotmove summary span{font-weight:400;color:var(--mute)}
+.lotmove>*:not(summary){margin-top:10px}
+.irow.pick{grid-template-columns:22px minmax(0,1fr);cursor:pointer}
+.irow.pick input{width:22px;height:22px;min-height:0}
+.irow.pick.on{outline:2px solid var(--blue)}
+#lotPick{gap:6px;max-height:320px;overflow:auto}
 @media(max-width:600px){.irow{grid-template-columns:minmax(0,1fr)}}
 details.imatched summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .card{background:var(--panel);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start}

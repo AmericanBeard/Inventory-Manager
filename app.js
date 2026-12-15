@@ -753,7 +753,9 @@ function parseLotLine(line) {
 }
 // Rows -> one entry per physical item, which is what the cost gets split across.
 const lotUnits = rows => rows.flatMap(r => Array.from({length: r.qty}, () => ({title: r.title, est: r.est, bin: r.bin})));
-let lotEditing = null;
+let lotEditing = null, lotPicked = new Set();
+// Items added on their own that could join a lot: yours (not someone else's) and not already in a lot.
+const lotCands = () => data.items.filter(i => !i.lot && !ownerOf(i));
 function openLot(lot) {
   if (demo) { toast(SAMPLE_MSG); return; }
   lotEditing = lot || null;
@@ -763,6 +765,7 @@ function openLot(lot) {
   $('#l_src').value = lot?.source || ''; $('#l_cat').value = lot?.category || ''; $('#l_split').value = lot?.split || 'even';
   $('#lotRows').innerHTML = ''; addLotRow(); $('#l_newL').textContent = lot ? 'Found more in the lot? Add them here' : 'What’s in the lot';
   $('#delLot').hidden = !lot; $('#lotHave').hidden = !lot;
+  lotPicked = new Set(); $('#l_find').value = ''; $('#lotMove').open = false; $('#lotMove').hidden = !lotCands().length;
   renderLot();
   $('#lotDlg').showModal(); setTimeout(() => (lot ? $('#lotRows .lr-t') : $('#l_name')).focus(), 30);
 }
@@ -795,7 +798,8 @@ function renderLot() {
   const have = lot ? lotItems(lot.id) : [];
   // Estimated values typed into the list for items already in the lot.
   const est = id => { const el = $('#lotList input[data-est="' + id + '"]'); return el ? n(el.value) : n(have.find(i => i.id === id)?.est); };
-  const all = [...have.map(i => ({title: i.title, est: est(i.id), it: i})), ...fresh];
+  const picked = data.items.filter(i => lotPicked.has(i.id));
+  const all = [...have.map(i => ({title: i.title, est: est(i.id), it: i})), ...picked.map(i => ({title: i.title, est: n(i.est), it: i})), ...fresh];
   const costs = allocate(total, lotWeights(split, all.map(x => x.est)));
   if (lot) {
     const sold = have.filter(i => i.soldDate), back = sold.reduce((t, i) => t + shareOf(i), 0);
@@ -807,15 +811,31 @@ function renderLot() {
       + (split === 'value' ? '<label class="estin">Worth about<input type="number" min="0" step="0.01" inputmode="decimal" data-est="' + esc(i.id) + '" value="' + (est(i.id) || '') + '" placeholder="avg"></label>' : '<span class="num r">' + money(costs[k]) + '</span>') + '</div>').join('');
     if (focus) { const el = $('#lotList input[data-est="' + focus + '"]'); if (el) { el.focus(); const v = el.value; el.value = ''; el.value = v; } }
   }
+  renderLotPick(costs.slice(have.length, have.length + picked.length), picked);
   const nn = all.length;
   $('#lotSum').innerHTML = nn ? '<span class="mute">' + nn + ' item' + (nn === 1 ? '' : 's') + (split === 'value' ? ', split by value' : '') + '</span><b class="num">' + (split === 'value' ? money(total) + ' total' : money(costs[0] || 0) + ' each' + (costs.some(c => c !== costs[0]) ? ' (± 1¢)' : '')) + '</b>' : '';
   // Cost of one of each row, shown on the row. Rows are blank until they have a name.
-  let off = have.length;
+  let off = have.length + picked.length;
   for (const el of document.querySelectorAll('#lotRows .lrow')) el.querySelector('.lr-c').textContent = '';
   for (const r of rows) { const c = costs.slice(off, off + r.qty); off += r.qty;
     r.el.querySelector('.lr-c').textContent = total ? money(c[0]) : ''; }
-  $('#lotSave').textContent = lot ? (fresh.length ? 'Save and add ' + fresh.length : 'Save') : fresh.length ? 'Add ' + fresh.length + ' item' + (fresh.length === 1 ? '' : 's') : 'Save';
+  const add = fresh.length + picked.length;
+  $('#lotSave').textContent = lot ? (add ? 'Save and add ' + add : 'Save') : add ? 'Add ' + add + ' item' + (add === 1 ? '' : 's') : 'Save';
 }
+// The picker: ticked items first, then matches for the search (or your newest items), each showing what its cost becomes.
+function renderLotPick(costs, picked) {
+  const q = $('#l_find').value.trim().toLowerCase(), total = n($('#l_total').value);
+  const rest = lotCands().filter(i => !lotPicked.has(i.id) && (!q || (i.title + ' ' + i.sku).toLowerCase().includes(q)))
+    .sort((a, b) => (!!a.soldDate - !!b.soldDate) || String(b.createdAt).localeCompare(a.createdAt)) // in stock first, newest first.slice(0, q ? 40 : 8);
+  const row = (i, on, c) => '<label class="irow pick' + (on ? ' on' : '') + '"><input type="checkbox" data-pick="' + esc(i.id) + '"' + (on ? ' checked' : '') + '><span class="t">' + esc(i.title)
+    + '<small>' + esc(i.sku + ' · ' + (i.bin ? lw() + ' ' + i.bin + ' · ' : '') + (i.soldDate ? 'sold' : 'in stock') + ' · cost ' + (i.costUnknown ? 'not known' : money(n(i.cost)))) + (on && total ? ' → <b>' + esc(money(c)) + '</b>' : '') + '</small></span></label>';
+  $('#lotPick').innerHTML = picked.map((i, k) => row(i, true, costs[k])).join('') + rest.map(i => row(i, false)).join('')
+    + (!rest.length && q && !picked.some(i => (i.title + ' ' + i.sku).toLowerCase().includes(q)) ? '<p class="mute" style="font-size:14px">No items match “' + esc($('#l_find').value.trim()) + '”. Items in another lot or that belong to someone else can’t be moved in.</p>' : '');
+  $('#lotPickN').textContent = picked.length ? '· ' + picked.length + ' ticked' : '';
+}
+$('#l_find').addEventListener('input', renderLot);
+$('#l_find').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+$('#lotPick').addEventListener('change', e => { const id = e.target.dataset.pick; if (!id) return; e.target.checked ? lotPicked.add(id) : lotPicked.delete(id); renderLot(); });
 $('#l_total').addEventListener('input', renderLot);
 $('#l_split').addEventListener('change', renderLot);
 $('#lotAddRow').addEventListener('click', () => { addLotRow().querySelector('.lr-t').focus(); renderLot(); });
@@ -867,8 +887,8 @@ $('#lotList').addEventListener('input', e => { if (e.target.dataset.est) renderL
 $('#lotForm').addEventListener('submit', async e => {
   e.preventDefault();
   document.activeElement?.blur?.(); // tidies an "x19 …" box the cursor is still in
-  const fresh = lotUnits(lotRowsRead()), prev = lotEditing;
-  if (!prev && !fresh.length) { toast('Add at least one item to the lot'); $('#lotRows .lr-t').focus(); return; }
+  const fresh = lotUnits(lotRowsRead()), prev = lotEditing, moved = data.items.filter(i => lotPicked.has(i.id) && !i.lot);
+  if (!prev && !fresh.length && !moved.length) { toast('Add at least one item to the lot'); $('#lotRows .lr-t').focus(); return; }
   const before = JSON.parse(JSON.stringify(data));
   const lot = clean({id: prev?.id || uid(), name: $('#l_name').value.trim(), date: $('#l_date').value, total: Math.round(n($('#l_total').value) * 100) / 100,
     source: $('#l_src').value.trim(), category: $('#l_cat').value.trim(), split: $('#l_split').value, createdAt: prev?.createdAt || nowISO()});
@@ -877,6 +897,9 @@ $('#lotForm').addEventListener('submit', async e => {
     const el = $('#lotList input[data-est="' + i.id + '"]'); if (el) { if (n(el.value) > 0) i.est = n(el.value); else delete i.est; }
     if (i.boughtDate === prev.date) i.boughtDate = lot.date; // moving the lot's date moves its items
   });
+  // Moved-in items came from the lot, so they take its date (and its category and source if they had none).
+  moved.forEach(i => { i.lot = lot.id; i.boughtDate = lot.date; if (!i.category && lot.category) i.category = lot.category; if (!i.source && lot.source) i.source = lot.source;
+    delete i.costUnknown; i.updatedAt = nowISO(); });
   const added = [], t0 = Date.now();
   // Unnamed items become "Flea market Dec 14 #1", "#2"… carrying on from the lot's highest number. Rename each one when you list it.
   const tag = lot.name + ' #', esc_ = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -889,8 +912,9 @@ $('#lotForm').addEventListener('submit', async e => {
   resplit(lot);
   $('#lotDlg').close();
   await save();
-  if (added.length) toast('Added ' + added.length + ' item' + (added.length === 1 ? '' : 's') + (lot.split === 'value' ? ', cost split by value' : ' at about ' + money(added[0].cost) + ' each'),() => printLabels(added), 'Print labels');
-  else toast('Lot saved', () => { data = before; save(); });
+  const mv = moved.length ? 'Moved ' + moved.length + ' item' + (moved.length === 1 ? '' : 's') + ' in' : '';
+  if (added.length) toast((mv ? mv + ' and added ' : 'Added ') + added.length + ' item' + (added.length === 1 ? '' : 's') + (lot.split === 'value' ? ', cost split by value' : ' at about ' + money(added[0].cost) + ' each'),() => printLabels(added), 'Print labels');
+  else toast(mv ? mv + (lot.split === 'value' ? ', cost split by value' : ' at about ' + money(moved[0].cost) + ' each') : 'Lot saved', () => { data = before; save(); });
 });
 $('#delLot').addEventListener('click', async () => {
   const lot = lotEditing; if (!lot) return;
