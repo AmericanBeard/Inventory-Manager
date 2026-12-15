@@ -165,7 +165,7 @@ function renderHero() {
     ['Supplies & fees', money0(m.sup), '']];
   $('#kpis').innerHTML = k.map(x => '<div class="kpi"><span class="mute">' + x[0] + '</span><b class="num">' + x[1] + '</b>' + x[2] + '</div>').join('');
   $('#chartcap').textContent = NAMES[period][0];
-  drawPnl(m); renderMarkets(s, e);
+  S0 = s; E0 = e; drawPnl(m); renderMarkets(s, e);
 }
 function renderMarkets(a, b) {
   const inR = s => { const d = parse(s); return d && d >= a && d < b; };
@@ -186,6 +186,7 @@ function renderMarkets(a, b) {
 }
 // Profit and loss for the chosen period, as a waterfall: start with what you received,
 // take away each cost, and what's left is your profit.
+var S0, E0; // the period shown on the dashboard
 function drawPnl(m) {
   const cost = m.mine - m.net - m.sup; // what you paid for the items you sold
   const steps = [['Money received', m.rev, 'rev', m.count + ' item' + (m.count === 1 ? '' : 's') + ' sold']];
@@ -196,7 +197,9 @@ function drawPnl(m) {
   const lo = Math.min(0, ...bars.map(x => x.a)), hi = Math.max(1, ...bars.map(x => x.b)), pc = v => (v - lo) / (hi - lo) * 100;
   // Money you still owe people you sell for, from any period.
   const owed = people().filter(p => p.owed > .004), owedT = owed.reduce((t, p) => t + p.owed, 0);
-  const foot = '<div class="pnlfoot">' + (owed.length ? '<button type="button" class="linkbtn" data-opensec="people">You owe ' + esc(owed.length === 1 ? owed[0].name : owed.length + ' people') + ' <b class="num">' + money(owedT) + '</b></button>' : items.some(ownerOf) ? '<button type="button" class="linkbtn" data-opensec="people">Selling for others</button>' : '')
+  const nocost = items.filter(i => i.costUnknown && i.soldDate && (d => d && d >= S0 && d < E0)(parse(i.soldDate))).length;
+  const warn = nocost ? '<button type="button" class="pnlwarn" data-nocost>' + nocost + ' sale' + (nocost === 1 ? ' has' : 's have') + ' no cost yet, so profit may be too high. <u>Add costs</u></button>' : '';
+  const foot = warn + '<div class="pnlfoot">' + (owed.length ? '<button type="button" class="linkbtn" data-opensec="people">You owe ' + esc(owed.length === 1 ? owed[0].name : owed.length + ' people') + ' <b class="num">' + money(owedT) + '</b></button>' : items.some(ownerOf) ? '<button type="button" class="linkbtn" data-opensec="people">Selling for others</button>' : '')
     + '</div>';
   if (!m.count && !m.sup) { $('#pnl').innerHTML = '<p class="mute pnlempty">No sales or costs ' + NAMES[period][0] + ' yet.</p>' + foot.replace('</div>', '<button type="button" class="linkbtn" data-opensec="supplies">Supplies and fees</button></div>'); return; }
   $('#pnl').innerHTML = bars.map(x => '<div class="pnrow' + (x.total ? ' tot' : '') + '"><span class="pl">' + (x.open ? '<button type="button" class="linkbtn" data-opensec="' + x.open + '">' + esc(x.l) + '</button>' : esc(x.l)) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>'
@@ -226,7 +229,7 @@ function renderHealth() {
 /* ---------- render: table ---------- */
 function currentList() {
   const T = S().stale, qq = q.trim().toLowerCase();
-  let list = items.filter(i => filter === 'all' || (filter === 'sold' ? !!i.soldDate : filter === 'stale' ? !i.soldDate && ageOf(i) >= T : filter === 'noloc' ? unshelved(i) : !i.soldDate));
+  let list = items.filter(i => filter === 'all' || (filter === 'sold' ? !!i.soldDate : filter === 'stale' ? !i.soldDate && ageOf(i) >= T : filter === 'noloc' ? unshelved(i) : filter === 'nocost' ? !!i.costUnknown : !i.soldDate));
   // Typing a bin exactly (e.g. "a1") shows just that bin; anything else searches every field.
   // Typing a person's name exactly shows just the items you're selling for them.
   const binHit = qq && items.some(i => binOf(i.bin).toLowerCase() === qq);
@@ -253,18 +256,31 @@ async function setLoc(el, next) {
   toast((its.length > 1 ? its.length + ' × ' : '') + its[0].title + ' → ' + v, async () => { its.forEach(it => { delete it.bin; it.updatedAt = nowISO(); }); await save(); }, 'Undo');
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.setloc')) { e.preventDefault(); setLoc(e.target, true); } });
+// "Needs cost" list: type what you paid and press Enter. The next row's box gets the cursor.
+async function setCost(el, next) {
+  const it = data.items.find(i => i.id === el.dataset.setcost); if (!it || el.value === '' || setlocBusy) return;
+  setlocBusy = true; const k = [...document.querySelectorAll('.setcost')].indexOf(el);
+  it.cost = Math.round(n(el.value) * 100) / 100; delete it.costUnknown; it.updatedAt = nowISO();
+  if (it.notes === 'Imported from eBay. Add what you paid.') it.notes = 'Imported from eBay.';
+  await save(); setlocBusy = false;
+  if (next) document.querySelectorAll('.setcost')[k]?.focus();
+  toast(it.title + ': paid ' + money(it.cost) + (it.soldDate ? ' · ' + money(profitOf(it)) + ' profit' : ''), async () => { it.cost = 0; it.costUnknown = true; it.updatedAt = nowISO(); await save(); }, 'Undo');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.setcost')) { e.preventDefault(); setCost(e.target, true); } });
+document.addEventListener('change', e => { if (e.target.matches?.('.setcost')) setCost(e.target, false); });
 document.addEventListener('change', e => { if (e.target.matches?.('.setloc')) setLoc(e.target, false); });
 // In stock but not put away yet (the "death pile").
 const unshelved = i => !i.soldDate && !binOf(i.bin);
 function renderTable() {
   document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
   const nl = items.filter(unshelved).length; $('#nolocN').textContent = nl ? ' (' + nl + ')' : '';
+  const nc = items.filter(i => i.costUnknown).length; $('#nocostN').textContent = nc ? ' (' + nc + ')' : ''; $('#nocostBtn').hidden = !nc && filter !== 'nocost';
   const ns = items.filter(i => !i.soldDate).length; $('#invN').textContent = ns ? ns : '';
   const T = S().stale, list = currentList();
   $('#count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (q.trim() ? ' matching “' + q.trim() + '”' : '');
   $('#printList').hidden = !list.length;
   if (!list.length) {
-    $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : filter === 'noloc' ? 'Everything in stock has a ' + lw() + '.' : 'No items here yet. Use “+ Add” at the top to add one.') + '</div></td></tr>';
+    $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : filter === 'noloc' ? 'Everything in stock has a ' + lw() + '.' : filter === 'nocost' ? 'Every item has what you paid filled in.' : 'No items here yet. Use “+ Add” at the top to add one.') + '</div></td></tr>';
     $('#more').innerHTML = ''; return;
   }
   // Unsold items that match (same name, lot, cost, location, owner, date, no photos) fold into one row with a count.
@@ -306,7 +322,7 @@ function oneRow(i, T, cls) {
       + setlocBox([i.id], i.title) + '</td>'
       + '<td class="ttl">' + (i.photos?.length ? '<img class="tthumb" data-thumb="' + esc(i.photos[0]) + '" data-view="' + esc(i.id) + '" alt="" title="' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '">' : '') + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
-      + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
+      + '<td class="r num">' + (i.costUnknown && filter === 'nocost' && !demo ? '<input class="setcost" data-setcost="' + esc(i.id) + '" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Paid" aria-label="' + esc('What you paid for ' + i.title) + '" enterkeyhint="next">' : i.costUnknown ? '<span class="pill warn" title="What you paid isn’t filled in">Needs cost</span>' : money(n(i.cost))) + '</td><td>' + status + '</td>'
       + '<td class="r num">' + (sold ? money(payoutOf(i)) + (ownerOf(i) ? '<small class="' + (i.paidOut ? 'mute' : 'owe') + '">' + money(theirsOf(i)) + (i.paidOut ? ' paid' : ' owed') + '</small>' : '') : i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td>'
       + '<td class="r num">' + (sold ? '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + money(p) + '</span>' : '') + '</td>'
       + '<td><div class="racts">' + (sold ? '' : '<button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Sold</button>') + '<button class="btn sm ghost" type="button" data-edit="' + esc(i.id) + '">Edit</button></div></td></tr>';
@@ -524,7 +540,7 @@ function openItem(it, sell) {
   editing = it || null;
   $('#itemTitle').textContent = it ? (sell ? 'Mark as sold' : 'Edit item') : 'Item bought';
   $('#f_title').value = it?.title || ''; $('#f_cat').value = it?.category || ''; $('#f_src').value = it?.source || '';
-  $('#f_bought').value = it?.boughtDate || ymd(today()); $('#f_cost').value = it?.cost ?? ''; $('#f_list').value = it?.listPrice ?? '';
+  $('#f_bought').value = it?.boughtDate || ymd(today()); $('#f_cost').value = it?.costUnknown ? '' : it?.cost ?? ''; $('#f_cost').required = !it?.costUnknown; $('#f_cost').placeholder = it?.costUnknown ? 'Not known yet' : '0.00'; $('#f_list').value = it?.listPrice ?? '';
   $('#f_sku').value = it?.sku || nextSku(); $('#f_notes').value = it?.notes || '';
   $('#f_bin').value = it?.bin || (it ? '' : lastBin); showEbay();
   $('#f_sdate').value = it?.soldDate || ''; $('#f_got').value = it?.soldDate ? payoutOf(it) : '';
@@ -566,7 +582,7 @@ $('#itemForm').addEventListener('submit', async e => {
     bin: binOf($('#f_bin').value),
     lot: editing?.lot, est: editing?.est, photos: dlgPhotos.length ? [...dlgPhotos] : null,
     owner, cut: owner ?Math.min(100, Math.max(0, n($('#f_cut').value))) : null, paidOut: paid ? editing?.paidOut || ymd(today()) : null,
-    boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
+    boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), costUnknown: editing?.costUnknown && $('#f_cost').value === '' ? true : null, listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
     soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got, soldVia: sold ? $('#f_via').value.trim() : null,
     soldPrice: keep ? editing.soldPrice : null, fees: keep ? editing.fees : null, ship: keep ? editing.ship : null,
     ebayKey: sold ? editing?.ebayKey : null, ebayOrder: sold ? editing?.ebayOrder : null,
@@ -1117,7 +1133,7 @@ function renderImport() {
     const s = l.sug || [], b = (l.inBin || []).filter(id => !s.includes(id));
     const sug = stock.filter(i => s.includes(i.id)), bin = stock.filter(i => b.includes(i.id)), rest = stock.filter(i => !s.includes(i.id) && !b.includes(i.id));
     const o = i => '<option value="' + esc(i.id) + '"' + (l.target === i.id ? ' selected' : '') + '>' + esc((i.bin ? i.bin + ' · ' : '') + i.sku + ' · ' + i.title) + '</option>';
-    return '<option value="">Skip this sale</option><option value="new"' + (l.target === 'new' ? ' selected' : '') + '>Add as a new item (cost $0, fill in later)</option>'
+    return '<option value="">Skip this sale</option><option value="new"' + (l.target === 'new' ? ' selected' : '') + '>Add as a new item</option>'
       + (sug.length ? '<optgroup label="Looks like">' + sug.map(o).join('') + '</optgroup>' : '')
       + (bin.length ? '<optgroup label="' + esc('In ' + lw() + ' ' + l.bin) + '">' + bin.map(o).join('') + '</optgroup>' : '')
       + (rest.length ? '<optgroup label="Your items in stock">' + rest.map(o).join('') + '</optgroup>' : '');
@@ -1127,7 +1143,8 @@ function renderImport() {
   $('#impPreview').innerHTML =
     '<div class="isum"><div><b>' + m.length + '</b><span>matched by SKU</span></div><div><b>' + a.length + '</b><span>need you to pick</span></div><div><b>' + d.length + '</b><span>already imported</span></div><div><b class="num">' + money0(pay) + '</b><span>payout to import</span></div></div>'
     + (impLines.some(l => l.estimated) ? '<p class="mute" style="font-size:14px;margin-top:10px">This report has no net amount column, so fees are estimated from your Settings. The Transaction report from Payments has exact fees.</p>' : '')
-    + (a.length ? '<h3 style="margin-top:18px">Which item was this?</h3><p class="mute" style="font-size:14px">These sales have no matching SKU. Pick the item, add it as new, or skip it.</p><div class="ilist">' + a.map((l, i) => '<div class="irow">' + line(l) + '<select data-imp="' + impLines.indexOf(l) + '" aria-label="Match for ' + esc(l.title) + '">' + opt(l) + '</select></div>').join('') + '</div>' : '')
+    + (a.length ? '<h3 style="margin-top:18px">Which item was this?</h3><p class="mute" style="font-size:14px">These sales have no matching SKU. Pick the item, add it as new, or skip it.</p><div class="ilist">' + a.map((l, i) => '<div class="irow">' + line(l) + '<div class="ipick"><select data-imp="' + impLines.indexOf(l) + '" aria-label="Match for ' + esc(l.title) + '">' + opt(l) + '</select>'
+      + (l.target === 'new' ? '<label class="icost">What you paid<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Not sure" data-impcost="' + impLines.indexOf(l) + '" value="' + esc(l.cost ?? '') + '"></label>' : '') + '</div></div>').join('') + '</div>' : '')
     + (m.length ? '<details class="imatched"' + (a.length ? '' : ' open') + ' style="margin-top:14px"><summary>' + m.length + ' sale' + (m.length === 1 ? '' : 's') + ' matched by SKU</summary><div class="ilist">' + m.map(l => { const it = byId(l.target); return '<div class="irow">' + line(l) + '<span class="mute" style="font-size:14px">' + (it.soldDate && !it.ebayKey ? 'Replaces your manual sale numbers' : 'Marks ' + esc(it.sku) + ' sold') + '</span></div>'; }).join('') + '</div></details>' : '')
     + (!m.length && !a.length ? '<p style="margin-top:14px">Everything in this report has already been imported.</p>' : '');
   $('#impStart').hidden = true; $('#impPreview').hidden = false; $('#impFoot').hidden = false;
@@ -1135,7 +1152,9 @@ function renderImport() {
   $('#impGo').textContent = n ? 'Import ' + n + ' sale' + (n === 1 ? '' : 's') : 'Nothing to import';
   $('#impGo').disabled = !n;
 }
-$('#impPreview').addEventListener('change', e => { const s = e.target.closest('select[data-imp]'); if (!s) return; impLines[+s.dataset.imp].target = s.value; const used = impLines.filter(l => l.target && l.target !== 'new'); renderImport(); if (new Set(used.map(l => l.target)).size < used.length) toast('Two sales are matched to the same item. Check your picks.'); });
+$('#impPreview').addEventListener('input', e => { const c = e.target.closest('[data-impcost]'); if (c) impLines[+c.dataset.impcost].cost = c.value; });
+$('#impPreview').addEventListener('change', e => { const s = e.target.closest('select[data-imp]'); if (!s) return; impLines[+s.dataset.imp].target = s.value;
+  if (s.value === 'new') setTimeout(() => $('[data-impcost="' + s.dataset.imp + '"]')?.focus(), 0); const used = impLines.filter(l => l.target && l.target !== 'new'); renderImport(); if (new Set(used.map(l => l.target)).size < used.length) toast('Two sales are matched to the same item. Check your picks.'); });
 async function applyImport() {
   const before = JSON.parse(JSON.stringify(data)); let count = 0;
   data.imports = data.imports || [];
@@ -1144,7 +1163,7 @@ async function applyImport() {
     const sold = {soldDate: l.date || ymd(today()), payout: l.payout, soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, soldVia: 'eBay', updatedAt: nowISO()};
     if (l.target === 'new') {
       const taken = l.skuGuess && data.items.some(i => String(i.sku).toUpperCase() === l.skuGuess);
-      data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), cost: 0, notes: 'Imported from eBay. Add what you paid and the date you bought it.', createdAt: nowISO(), ...sold}));
+      data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), ...(String(l.cost ?? '').trim() !== '' ? {cost: Math.round(n(l.cost) * 100) / 100, notes: 'Imported from eBay.'} : {cost: 0, costUnknown: true, notes: 'Imported from eBay. Add what you paid.'}), createdAt: nowISO(), ...sold}));
     } else {
       const it = data.items.find(i => i.id === l.target); if (!it) continue;
       Object.assign(it, sold);
@@ -1155,8 +1174,8 @@ async function applyImport() {
   if (!count) return;
   await save();
   toast('Imported ' + count + ' sale' + (count === 1 ? '' : 's'), () => { data = before; save(); });
-  const added = impLines.filter(l => l.target === 'new').length;
-  if (added) setTimeout(() => toast(added + ' new item' + (added === 1 ? '' : 's') + ' added with $0 cost. Edit them to add what you paid.'), 7200);
+  const unknown = impLines.filter(l => l.target === 'new' && String(l.cost ?? '').trim() === '').length;
+  if (unknown) showNotice(unknown + ' imported sale' + (unknown === 1 ? ' has' : 's have') + ' no cost yet, so profit may be too high.', 'Add costs', () => { hideNotice(); filter = 'nocost'; limit = PAGE; renderTable(); goInventory(); });
 }
 $('#importBtn').addEventListener('click', openImport);
 $('#importBtn2').addEventListener('click', openImport);
@@ -1176,6 +1195,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-close')) { b.closest('dialog').close(); return; }
   if (b.dataset.opensec) { openSection(b.dataset.opensec); return; }
+  if (b.hasAttribute('data-nocost')) { filter = 'nocost'; limit = PAGE; q = $('#scan').value = ''; renderTable(); goInventory(); return; }
   if (b.hasAttribute('data-opendash')) { openDash(); return; }
   const byId = id => items.find(i => i.id === id);
   if (b.dataset.sell) openItem(byId(b.dataset.sell), true);

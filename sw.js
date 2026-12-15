@@ -1,6 +1,6 @@
 // Lets Flip Tracker open with no internet connection.
 // Bump VERSION whenever you change any app file so installed copies pick up the update.
-const VERSION = 'v33';
+const VERSION = 'v35';
 const CACHE = 'resale-ledger-' + VERSION;
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'barcode.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
