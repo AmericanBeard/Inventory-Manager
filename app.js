@@ -22,7 +22,8 @@ const DEFAULT_SETTINGS = {stale: 60, pct: 13.25, fix: 0.40, prefix: 'IT-', locWo
 /* ---------- state ---------- */
 let data = {app: 'resale-ledger', version: 1, items: [], supplies: [], settings: {...DEFAULT_SETTINGS}, updatedAt: null};
 let items = [], supplies = [], demo = false, empty = true, showSample = false;
-let period = 'month', filter = 'stock', q = '', limit = 100;
+let period = 'month', filter = 'stock', q = '', limit = 25;
+const PAGE = 25;
 let fileHandle = null, fileOK = false, lastFileSave = null;
 try { period = localStorage.getItem('rl_period') || 'month'; filter = localStorage.getItem('rl_filter') || 'stock'; showSample = localStorage.getItem('rl_sample') === '1'; } catch (e) {}
 const S = () => data.settings;
@@ -225,17 +226,17 @@ function currentList() {
   return list.sort(filter === 'sold' ? (a, b) => String(b.soldDate).localeCompare(a.soldDate) : (a, b) => String(b.boughtDate).localeCompare(a.boughtDate) || String(b.sku).localeCompare(a.sku));
 }
 // "No location" list: type a location on a row and press Enter (or leave the box) to put it away. The next row's box gets the cursor.
-let setlocBusy = false;
+let setlocBusy = false, openGroups = new Set();
 async function setLoc(el, next) {
-  const v = binOf(el.value), it = data.items.find(i => i.id === el.dataset.setloc);
-  if (!v || !it || setlocBusy) return;
+  const ids = el.dataset.setloc.split(','), its = data.items.filter(i => ids.includes(i.id)), v = binOf(el.value);
+  if (!v || !its.length || setlocBusy) return;
   setlocBusy = true;
   const k = [...document.querySelectorAll('.setloc')].indexOf(el);
-  it.bin = v; it.updatedAt = nowISO();
+  its.forEach(it => { it.bin = v; it.updatedAt = nowISO(); });
   await save();
   setlocBusy = false;
   if (next) document.querySelectorAll('.setloc')[k]?.focus();
-  toast(it.title + ' → ' + v, async () => { delete it.bin; it.updatedAt = nowISO(); await save(); }, 'Undo');
+  toast((its.length > 1 ? its.length + ' × ' : '') + its[0].title + ' → ' + v, async () => { its.forEach(it => { delete it.bin; it.updatedAt = nowISO(); }); await save(); }, 'Undo');
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.setloc')) { e.preventDefault(); setLoc(e.target, true); } });
 document.addEventListener('change', e => { if (e.target.matches?.('.setloc')) setLoc(e.target, false); });
@@ -251,20 +252,49 @@ function renderTable() {
     $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : filter === 'noloc' ? 'Everything in stock has a ' + lw() + '.' : 'No items here yet. Use “+ Item bought” to add one.') + '</div></td></tr>';
     $('#more').innerHTML = ''; return;
   }
-  $('#tbody').innerHTML = list.slice(0, limit).map(i => {
+  // Unsold items that match (same name, lot, cost, location, owner, date, no photos) fold into one row with a count.
+  // Lot items compare by estimated value instead of cost, because an even split can leave them 1¢ apart.
+  const rows = [], byKey = new Map();
+  for (const i of list) {
+    const key = i.soldDate || i.photos?.length ? null : [String(i.title).trim().toLowerCase(), i.lot || '', i.lot ? 'v' + n(i.est) : n(i.cost), binOf(i.bin), ownerOf(i), cutOf(i), i.boughtDate || '', n(i.listPrice)].join('|');
+    if (key && byKey.has(key)) { byKey.get(key).its.push(i); continue; }
+    const r = {key, its: [i]}; rows.push(r); if (key) byKey.set(key, r);
+  }
+  const html = [];
+  for (const r of rows.slice(0, limit)) {
+    if (r.its.length === 1) { html.push(oneRow(r.its[0], T)); continue; }
+    const open = openGroups.has(r.key);
+    html.push(groupRow(r.its, r.key, open, T));
+    if (open) html.push(...r.its.map(i => oneRow(i, T, 'sub')));
+  }
+  $('#tbody').innerHTML = html.join('');
+  fillThumbs($('#tbody'));
+  $('#count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (rows.length < list.length ? ' in ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') : '') + (q.trim() ? ' matching “' + q.trim() + '”' : '');
+  $('#more').innerHTML = rows.length > limit ? '<button class="btn" type="button" id="moreBtn">Show ' + Math.min(PAGE, rows.length - limit) + ' more</button>' : '';
+}
+const setlocBox = (ids, label) => filter === 'noloc' && !demo ? '<input class="setloc" data-setloc="' + esc(ids.join(',')) + '" list="bins" maxlength="12" autocomplete="off" placeholder="' + esc(LW()) + '" aria-label="' + esc(LW() + ' for ' + label) + '" enterkeyhint="next">' : '';
+const pillsOf = i => (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '');
+const ageP = (a, T) => '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
+function groupRow(its, key, open, T) {
+  const i = its[0], skus = its.map(x => x.sku).sort((a, b) => String(a).localeCompare(b, undefined, {numeric: true}));
+  return '<tr class="grp' + (open ? ' open' : '') + '"><td><span class="skurange">' + esc(skus[0]) + ' <br>to ' + esc(skus[skus.length - 1]) + '</span>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '') + setlocBox(its.map(x => x.id), its.length + ' × ' + i.title) + '</td>'
+    + '<td class="ttl">' + esc(i.title) + ' <span class="pill cnt">× ' + its.length + '</span>' + pillsOf(i) + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
+    + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
+    + '<td class="r num">' + (its.some(x => n(x.cost) !== n(i.cost)) ? '~' : '') + money(n(i.cost)) + '<small class="mute">each</small></td><td>' + ageP(ageOf(i), T) + '</td>'
+    + '<td class="r num">' + (i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td><td></td>'
+    + '<td><div class="racts"><button class="btn sm" type="button" data-sell="' + esc(i.id) + '" title="Mark one of these sold">Sold</button><button class="btn sm ghost" type="button" data-grp="' + esc(key) + '" aria-expanded="' + open + '">' + (open ? 'Hide' : 'Show ' + its.length) + '</button></div></td></tr>';
+}
+function oneRow(i, T, cls) {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
     const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
-    return '<tr><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '')
-      + (filter === 'noloc' && !demo ? '<input class="setloc" data-setloc="' + esc(i.id) + '" list="bins" maxlength="12" autocomplete="off" placeholder="' + esc(LW()) + '" aria-label="' + esc(LW() + ' for ' + i.title) + '" enterkeyhint="next">' : '') + '</td>'
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '')
+      + setlocBox([i.id], i.title) + '</td>'
       + '<td class="ttl">' + (i.photos?.length ? '<img class="tthumb" data-thumb="' + esc(i.photos[0]) + '" data-view="' + esc(i.id) + '" alt="" title="' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '">' : '') + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
       + '<td class="num">' + esc(i.boughtDate ? short(parse(i.boughtDate)) + " '" + i.boughtDate.slice(2, 4) : '') + '</td>'
       + '<td class="r num">' + money(n(i.cost)) + '</td><td>' + status + '</td>'
       + '<td class="r num">' + (sold ? money(payoutOf(i)) + (ownerOf(i) ? '<small class="' + (i.paidOut ? 'mute' : 'owe') + '">' + money(theirsOf(i)) + (i.paidOut ? ' paid' : ' owed') + '</small>' : '') : i.listPrice ? '<span class="mute" title="Listed price">' + money(n(i.listPrice)) + ' listed</span>' : '') + '</td>'
       + '<td class="r num">' + (sold ? '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + money(p) + '</span>' : '') + '</td>'
       + '<td><div class="racts">' + (sold ? '' : '<button class="btn sm" type="button" data-sell="' + esc(i.id) + '">Sold</button>') + '<button class="btn sm ghost" type="button" data-edit="' + esc(i.id) + '">Edit</button></div></td></tr>';
-  }).join('');
-  fillThumbs($('#tbody'));
-  $('#more').innerHTML = list.length > limit ? '<button class="btn" type="button" id="moreBtn">Show ' + Math.min(100, list.length - limit) + ' more</button>' : '';
 }
 
 /* ---------- render: supplies ---------- */
@@ -1123,19 +1153,20 @@ document.addEventListener('click', e => {
   else if (b.dataset.label) openLabel(byId(b.dataset.label));
   else if (b.dataset.supedit) openSupply(supplies.find(s => s.id === b.dataset.supedit));
   else if (b.dataset.p) { period = b.dataset.p; try { localStorage.setItem('rl_period', period); } catch (x) {} renderHero(); renderSupplies(); }
-  else if (b.dataset.f) { filter = b.dataset.f; limit = 100; try { localStorage.setItem('rl_filter', filter); } catch (x) {} renderTable(); }
+  else if (b.dataset.f) { filter = b.dataset.f; limit = PAGE; try { localStorage.setItem('rl_filter', filter); } catch (x) {} renderTable(); }
   else if (b.hasAttribute('data-showstale')) { filter = 'stale'; renderTable(); $('#inventory').scrollIntoView(); }
-  else if (b.id === 'moreBtn') { limit += 100; renderTable(); }
+  else if (b.id === 'moreBtn') { limit += PAGE; renderTable(); }
+  else if (b.dataset.grp) { openGroups.has(b.dataset.grp) ? openGroups.delete(b.dataset.grp) : openGroups.add(b.dataset.grp); renderTable(); }
   else if (b.dataset.lotopen) openLot(lotById(b.dataset.lotopen));
   else if (b.dataset.payowner){ if (demo) toast(SAMPLE_MSG); else payOwner(b.dataset.payowner); }
   else if (b.dataset.stmt) statement(b.dataset.stmt);
-  else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = 100; renderTable(); $('#inventory').scrollIntoView(); }
+  else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = PAGE; renderTable(); $('#inventory').scrollIntoView(); }
 });
 $('#demoBtn').addEventListener('click', () => { showSample = !showSample; try { localStorage.setItem('rl_sample', showSample ? '1' : '0'); } catch (x) {} apply(); });
 $('#addItem').addEventListener('click', () => openItem());
 $('#addSupply').addEventListener('click', () => openSupply());
 $('#addSupply2').addEventListener('click', () => openSupply());
-$('#scan').addEventListener('input', e => { q = e.target.value; limit = 100; renderTable(); });
+$('#scan').addEventListener('input', e => { q = e.target.value; limit = PAGE; renderTable(); });
 // A USB/Bluetooth barcode scanner types the SKU and presses Enter.
 function goSku(raw) {
   const v = String(raw).trim().toUpperCase(), hit = items.find(i => String(i.sku).toUpperCase() === v);
@@ -1196,7 +1227,7 @@ function camFound(txt) {
   setTimeout(() => {
     $('#camDlg').close();
     if (goSku(txt)) return;
-    $('#scan').value = q = txt; filter = 'all'; limit = 100; renderTable(); $('#inventory').scrollIntoView();
+    $('#scan').value = q = txt; filter = 'all'; limit = PAGE; renderTable(); $('#inventory').scrollIntoView();
     toast('No item has the SKU ' + txt);
   }, 180);
 }
