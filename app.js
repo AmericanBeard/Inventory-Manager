@@ -174,13 +174,14 @@ function renderMarkets(a, b) {
   const ms = [...by].map(([name, its]) => {
     const dts = its.map(i => ddiff(parse(i.boughtDate), parse(i.soldDate))).filter(x => x >= 0);
     const fees = its.reduce((t, i) => t + n(i.fees) + n(i.ship), 0);
-    return {name, k: its.length, rev: its.reduce((t, i) => t + payoutOf(i), 0), p: its.reduce((t, i) => t + profitOf(i), 0), fees, days: dts.length ? dts.reduce((x, y) => x + y, 0) / dts.length : null};
+    return {name, k: its.length, rev: its.reduce((t, i) => t + payoutOf(i), 0), mine: its.reduce((t, i) => t + shareOf(i), 0), p: its.reduce((t, i) => t + profitOf(i), 0), fees, days: dts.length ? dts.reduce((x, y) => x + y, 0) / dts.length : null};
   }).sort((x, y) => (x.name === 'Not recorded') - (y.name === 'Not recorded') || y.p - x.p);
-  const tot = ms.reduce((t, m) => t + Math.max(0, m.p), 0);
+  // Margin is how much of your money from each sale was profit (like the dashboard's), so markets of any size compare fairly.
+  const mg = m => m.mine > .004 ? m.p / m.mine * 100 : null;
   $('#mktcap').textContent = ms.length ? 'Sales ' + NAMES[period][0] + ' by where they sold. Profit here is before supplies.' : 'No sales ' + NAMES[period][0] + ' yet. When you mark something sold, say where, and each market shows up here.';
   $('#mkts').innerHTML = ms.map(m => '<div class="mkt' + (m.name === 'Not recorded' ? ' none' : '') + '"><span class="mn">' + esc(m.name) + '</span>'
-    + '<b class="num ' + (m.p < 0 ? 'neg' : '') + '">' + money0(m.p) + '</b><span class="ml">profit' + (tot > 0 && m.p > 0 ? ' · ' + Math.round(m.p / tot * 100) + '% of the total' : '') + '</span>'
-    + '<div class="bar"><i style="width:' + (tot > 0 ? Math.max(0, m.p) / tot * 100 : 0) + '%"></i></div>'
+    + '<b class="num ' + (m.p < 0 ? 'neg' : '') + '">' + money0(m.p) + '</b><span class="ml">profit' + (mg(m) == null ? '' : ' · ' + Math.round(mg(m)) + '% margin') + '</span>'
+    + '<div class="bar" title="Profit margin"><i style="width:' + Math.min(100, Math.max(0, mg(m) || 0)) + '%"></i></div>'
     + '<dl><dt>Sold</dt><dd class="num">' + m.k + '</dd><dt>Received</dt><dd class="num">' + money0(m.rev) + '</dd><dt>Avg profit</dt><dd class="num">' + money(m.p / m.k) + '</dd><dt>Avg days to sell</dt><dd class="num">' + (m.days == null ? '—' : Math.round(m.days)) + '</dd>'
     + (m.fees > .004 ? '<dt>Fees and shipping</dt><dd class="num">' + money0(m.fees) + '</dd>' : '') + '</dl></div>').join('');
 }
