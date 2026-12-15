@@ -245,6 +245,7 @@ const unshelved = i => !i.soldDate && !binOf(i.bin);
 function renderTable() {
   document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
   const nl = items.filter(unshelved).length; $('#nolocN').textContent = nl ? ' (' + nl + ')' : '';
+  const ns = items.filter(i => !i.soldDate).length; $('#invN').textContent = ns ? ns : '';
   const T = S().stale, list = currentList();
   $('#count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (q.trim() ? ' matching “' + q.trim() + '”' : '');
   $('#printList').hidden = !list.length;
@@ -1154,19 +1155,29 @@ document.addEventListener('click', e => {
   else if (b.dataset.supedit) openSupply(supplies.find(s => s.id === b.dataset.supedit));
   else if (b.dataset.p) { period = b.dataset.p; try { localStorage.setItem('rl_period', period); } catch (x) {} renderHero(); renderSupplies(); }
   else if (b.dataset.f) { filter = b.dataset.f; limit = PAGE; try { localStorage.setItem('rl_filter', filter); } catch (x) {} renderTable(); }
-  else if (b.hasAttribute('data-showstale')) { filter = 'stale'; renderTable(); $('#inventory').scrollIntoView(); }
+  else if (b.hasAttribute('data-showstale')) { filter = 'stale'; renderTable(); goInventory(); }
   else if (b.id === 'moreBtn') { limit += PAGE; renderTable(); }
   else if (b.dataset.grp) { openGroups.has(b.dataset.grp) ? openGroups.delete(b.dataset.grp) : openGroups.add(b.dataset.grp); renderTable(); }
   else if (b.dataset.lotopen) openLot(lotById(b.dataset.lotopen));
   else if (b.dataset.payowner){ if (demo) toast(SAMPLE_MSG); else payOwner(b.dataset.payowner); }
   else if (b.dataset.stmt) statement(b.dataset.stmt);
-  else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = PAGE; renderTable(); $('#inventory').scrollIntoView(); }
+  else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = PAGE; renderTable(); goInventory(); }
 });
 $('#demoBtn').addEventListener('click', () => { showSample = !showSample; try { localStorage.setItem('rl_sample', showSample ? '1' : '0'); } catch (x) {} apply(); });
 $('#addItem').addEventListener('click', () => openItem());
 $('#addSupply').addEventListener('click', () => openSupply());
 $('#addSupply2').addEventListener('click', () => openSupply());
-$('#scan').addEventListener('input', e => { q = e.target.value; limit = PAGE; renderTable(); });
+$('#scan').addEventListener('input', e => { q = e.target.value; limit = PAGE; renderTable(); if (q.trim()) goInventory(); });
+// Two pages: the dashboard (sales, inventory on hand, supplies…) and the full item list at #inventory.
+function routeView() {
+  const v = location.hash === '#inventory' ? 'inv' : 'dash';
+  document.body.dataset.view = v;
+  document.querySelectorAll('.views a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
+  scrollTo(0, 0);
+}
+function goInventory() { if (location.hash !== '#inventory') location.hash = 'inventory'; else scrollTo(0, 0); }
+addEventListener('hashchange', routeView); routeView();
+document.querySelector('.views a[data-v=dash]').addEventListener('click', e => { e.preventDefault(); if (location.hash) history.pushState(null, '', location.pathname + location.search); routeView(); });
 // A USB/Bluetooth barcode scanner types the SKU and presses Enter.
 function goSku(raw) {
   const v = String(raw).trim().toUpperCase(), hit = items.find(i => String(i.sku).toUpperCase() === v);
@@ -1175,7 +1186,7 @@ function goSku(raw) {
 }
 $('#scan').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return; e.preventDefault();
-  if (!goSku(e.target.value)) { filter = 'all'; renderTable(); $('#inventory').scrollIntoView(); }
+  if (!goSku(e.target.value)) { filter = 'all'; renderTable(); goInventory(); }
 });
 
 /* ---------- camera barcode scanner ---------- */
@@ -1227,7 +1238,7 @@ function camFound(txt) {
   setTimeout(() => {
     $('#camDlg').close();
     if (goSku(txt)) return;
-    $('#scan').value = q = txt; filter = 'all'; limit = PAGE; renderTable(); $('#inventory').scrollIntoView();
+    $('#scan').value = q = txt; filter = 'all'; limit = PAGE; renderTable(); goInventory();
     toast('No item has the SKU ' + txt);
   }, 180);
 }

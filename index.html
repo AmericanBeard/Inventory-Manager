@@ -19,7 +19,8 @@
 
 <header class="top">
   <div class="wrap band" style="padding-block:12px">
-    <div class="brand"><img src="icons/icon.svg" alt="">Flip Tracker</div>
+    <div class="brand"><img src="icons/icon.svg" alt="Flip Tracker"><span>Flip Tracker</span></div>
+    <nav class="views" aria-label="Pages"><a href="#" data-v="dash">Dashboard</a><a href="#inventory" data-v="inv">Inventory<span id="invN"></span></a></nav>
     <div class="scanbox">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
       <input id="scan" type="search" placeholder="Scan barcode or search" autocomplete="off" aria-label="Scan a barcode or search items">
@@ -84,7 +85,7 @@
 
 <section class="band panelband" id="inventory" aria-labelledby="ih">
   <div class="wrap">
-    <h2 id="ih">Every item</h2>
+    <h2 id="ih">Inventory</h2>
     <div class="bar2">
       <div class="seg" role="group" aria-label="Filter items" id="filters">
         <button type="button" data-f="stock">In stock</button>
