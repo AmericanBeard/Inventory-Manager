@@ -110,18 +110,20 @@ body[data-view=inv] #inventory{min-height:calc(100vh - 80px)}
 .up{color:var(--green)}.down{color:var(--red)}
 .chartbox{background:var(--glass);border-radius:18px;padding:16px 16px 8px}
 .chartbox p{font-size:14px;margin-bottom:6px}
-#chart{width:100%;height:260px;display:block}
-#chart text{font:12px Figtree,system-ui,sans-serif;fill:var(--mute)}
-#chart .g{stroke:var(--line)}#chart .g0{stroke:var(--mute);stroke-opacity:.45}
-/* Chart colors: blue = money received, green = profit, red = loss */
-:root{--k-rev:light-dark(#c9d3fb,#3a4473);--k-net:light-dark(#4fbf8b,#5fd39c);--k-neg:light-dark(#e8798d,#f08a9c)}
-#chart .rev{fill:var(--k-rev)}#chart .net{fill:var(--k-net)}#chart .neg{fill:var(--k-neg)}
-.chartkey{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;font-size:14px;margin-bottom:6px}
-.key{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink)}
-.key>span{display:flex;align-items:center;gap:6px}
-.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.k-rev{background:var(--k-rev)}.k-net{background:var(--k-net)}.k-neg{background:var(--k-neg)}
-#chart text.nowt{fill:var(--ink);font-weight:700}#chart text.nowv{fill:var(--c-mint);font-weight:700}#chart text.lossv{fill:var(--red)}
+/* Profit and loss waterfall */
+.pnlh{font-size:16px;margin-bottom:12px}.pnlh span{font-weight:500;font-size:14px}
+.pnl{display:grid;gap:12px}
+.pnrow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 6.5em;gap:12px;align-items:center}
+.pnrow .pl{font-size:15px;font-weight:600;line-height:1.25}.pnrow .pl small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.pnrow b{text-align:right;font-size:15px}
+.ptrack{position:relative;height:22px}
+.ptrack i{position:absolute;top:0;bottom:0;border-radius:6px}
+.ptrack i.rev{background:var(--k-rev)}.ptrack i.out{background:var(--k-out)}.ptrack i.win{background:var(--k-net)}.ptrack i.loss{background:var(--k-neg)}
+.pnrow b.out{color:var(--mute)}.pnrow b.win{color:var(--c-mint)}.pnrow b.loss{color:var(--red)}
+.pnrow.tot{border-top:1px solid var(--line);padding-top:12px}.pnrow.tot .pl{font-size:16px}.pnrow.tot b{font-size:18px}
+.pnlempty{padding:24px 0}
+:root{--k-rev:light-dark(#c9d3fb,#3a4473);--k-out:light-dark(#f4c9a8,#6b4a33);--k-net:light-dark(#4fbf8b,#5fd39c);--k-neg:light-dark(#e8798d,#f08a9c)}
+@media(max-width:600px){.pnrow{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.pnrow .ptrack{grid-column:1/-1;grid-row:2}}
 .demo{margin-top:18px;background:var(--glass);border-radius:12px;padding:10px 14px;font-size:15px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .demo .btn{background:var(--blue);color:var(--onblue);border-color:var(--blue)}
 @media(max-width:860px){.herogrid{grid-template-columns:minmax(0,1fr)}}

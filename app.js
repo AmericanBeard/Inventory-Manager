@@ -114,17 +114,6 @@ const add = (d, p, k) => { d = new Date(d);
   else if (p === 'month') d.setMonth(d.getMonth() + k); else if (p === 'quarter') d.setMonth(d.getMonth() + 3 * k);
   else d.setFullYear(d.getFullYear() + k); return d; };
 const NAMES = {day:['today','yesterday'], week:['this week','last week'], month:['this month','last month'], quarter:['this quarter','last quarter'], year:['this year','last year']};
-// The chart shows only the current period, split into days or months.
-const SUB = {day:'day', week:'day', month:'day', quarter:'month', year:'month'};
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const blabel = (d, p) => p === 'day' ? 'Today' : p === 'week' ? DOW[d.getDay()] : p === 'month' ? String(d.getDate()) : MON[d.getMonth()];
-const FULLMON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-function chartCaption(s) {
-  const e = add(s, period, 1); e.setDate(e.getDate() - 1);
-  return period === 'day' ? 'Today' : period === 'week' ? 'This week: Sunday ' + short(s) + ' to Saturday ' + short(e)
-    : period === 'month' ? FULLMON[s.getMonth()] + ', day by day' : period === 'quarter' ? 'Q' + (Math.floor(s.getMonth() / 3) + 1) + ': ' + FULLMON[s.getMonth()] + ' to ' + FULLMON[e.getMonth()]
-    : s.getFullYear() + ': January to December';
-}
 
 // What you actually received for a sale. Older records without a payout work it out from price, fees and shipping.
 const payoutOf = it => it.payout != null ? n(it.payout) : n(it.soldPrice) - n(it.fees) - n(it.ship);
@@ -175,8 +164,8 @@ function renderHero() {
     ['Spent on inventory', money0(m.bought), ''],
     ['Supplies & fees', money0(m.sup), '']];
   $('#kpis').innerHTML = k.map(x => '<div class="kpi"><span class="mute">' + x[0] + '</span><b class="num">' + x[1] + '</b>' + x[2] + '</div>').join('');
-  $('#chartcap').textContent = chartCaption(s);
-  drawChart(); renderMarkets(s, e);
+  $('#chartcap').textContent = NAMES[period][0];
+  drawPnl(m); renderMarkets(s, e);
 }
 function renderMarkets(a, b) {
   const inR = s => { const d = parse(s); return d && d >= a && d < b; };
@@ -195,29 +184,21 @@ function renderMarkets(a, b) {
     + '<dl><dt>Sold</dt><dd class="num">' + m.k + '</dd><dt>Received</dt><dd class="num">' + money0(m.rev) + '</dd><dt>Avg profit</dt><dd class="num">' + money(m.p / m.k) + '</dd><dt>Avg days to sell</dt><dd class="num">' + (m.days == null ? '—' : Math.round(m.days)) + '</dd>'
     + (m.fees > .004 ? '<dt>Fees and shipping</dt><dd class="num">' + money0(m.fees) + '</dd>' : '') + '</dl></div>').join('');
 }
-function drawChart() {
-  const svg = $('#chart'), W = svg.clientWidth || 600, H = 260;
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  const s0 = startOf(today(), period), e0 = add(s0, period, 1), sp = SUB[period], bs = [], now = today();
-  for (let a = new Date(s0); a < e0; a = add(a, sp, 1)) { const b = add(a, sp, 1); bs.push({a, now: now >= a && now < b, ...metrics(a, b)}); }
-  const N = bs.length, ni = bs.findIndex(b => b.now);
-  const top = Math.max(...bs.map(b => b.rev), ...bs.map(b => b.net)), max = top > 0 ? top : 100, min = Math.min(0, ...bs.map(b => b.net)); // no sales yet: $0 / $50 / $100
-  const L = 44, R = 6, T = 22, B = 26, ih = H - T - B, iw = W - L - R, y = v => T + (max - v) / (max - min) * ih;
-  const bw = iw / N, gap = Math.max(2, bw * .22), every = Math.ceil(N / Math.max(1, Math.floor(iw / (period === 'month' ? 24 : 34)))); // label every bar when it fits
-  const ticks = [0, max / 2, max].concat(min < 0 ? [min] : []);
-  const tl = t => Math.abs(t) >= 1000 ? (t < 0 ? '−' : '') + '$' + (Math.abs(t) / 1000).toFixed(1) + 'k' : money0(t);
-  let h = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" class="' + (t === 0 ? 'g0' : 'g') + '"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + tl(t) + '</text>').join('');
-  bs.forEach((b, i) => {
-    const w = Math.min(bw - gap, 72), x = L + i * bw + (bw - w) / 2; // a single day stays a normal-width bar
-    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="' + Math.min(4, w / 4) + '" class="rev"><title>' + esc(period === 'month' || period === 'week' ? short(b.a) : blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
-    const py = b.net >= 0 ? y(b.net) : y(0), ph = Math.abs(y(b.net) - y(0));
-    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="' + Math.min(3, w / 5) + '" class="' + (b.net < 0 ? 'neg' : 'net') + '" pointer-events="none"/>';
-    if (b.now || i % every === 0 && Math.abs(i - ni) >= every) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (b.now ? ' class="nowt"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
-    if (b.now && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (i === N - 1 && w < 60 ? 'end' : 'middle') + '" class="nowv' + (b.net < 0 ? ' lossv' : '') + '">' + (b.net < 0 ? '−' + money0(-b.net) : money0(b.net)) + '</text>';
-  });
-  svg.innerHTML = h;
+// Profit and loss for the chosen period, as a waterfall: start with what you received,
+// take away each cost, and what's left is your profit.
+function drawPnl(m) {
+  const cost = m.mine - m.net - m.sup; // what you paid for the items you sold
+  const steps = [['Money received', m.rev, 'rev', m.count + ' item' + (m.count === 1 ? '' : 's') + ' sold']];
+  if (m.theirs > .004) steps.push(['Their share', -m.theirs, 'out', 'Owed to people you sell for']);
+  steps.push(['What you paid', -cost, 'out', 'For the items you sold'], ['Supplies and fees', -m.sup, 'out', 'Mailers, tape, store fees…']);
+  let run = 0; const bars = steps.map(([l, v, c, note]) => { const from = run; run += v; return {l, v, c, note, a: Math.min(from, run), b: Math.max(from, run)}; });
+  bars.push({l: m.net < 0 ? 'Loss' : 'Profit', v: m.net, c: m.net < 0 ? 'loss' : 'win', note: m.net < 0 ? 'Costs were more than you received' : m.mine > 0 ? Math.round(m.net / m.mine * 100) + '% margin' : '', a: Math.min(0, m.net), b: Math.max(0, m.net), total: true});
+  const lo = Math.min(0, ...bars.map(x => x.a)), hi = Math.max(1, ...bars.map(x => x.b)), pc = v => (v - lo) / (hi - lo) * 100;
+  if (!m.count && !m.sup) { $('#pnl').innerHTML = '<p class="mute pnlempty">No sales or costs ' + NAMES[period][0] + ' yet.</p>'; return; }
+  $('#pnl').innerHTML = bars.map(x => '<div class="pnrow' + (x.total ? ' tot' : '') + '"><span class="pl">' + esc(x.l) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>'
+    + '<div class="ptrack"><i class="' + x.c + '" style="left:' + pc(x.a) + '%;width:' + Math.max(.6, pc(x.b) - pc(x.a)) + '%"></i></div>'
+    + '<b class="num ' + x.c + '">' + (x.v < 0 ? '−' + money(-x.v) : money(x.v)) + '</b></div>').join('');
 }
-const chartRO = new ResizeObserver(() => drawChart()); chartRO.observe($('#chart'));
 
 /* ---------- render: stock health ---------- */
 const inStock = () => items.filter(i => !i.soldDate);
