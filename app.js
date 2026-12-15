@@ -192,9 +192,9 @@ function drawChart() {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   const N = BUCKETS[period], cur = startOf(today(), period), bs = [];
   for (let i = N - 1; i >= 0; i--) { const a = add(cur, period, -i), b = add(a, period, 1); bs.push({a, ...metrics(a, b)}); }
-  const max = Math.max(1, ...bs.map(b => b.rev), ...bs.map(b => b.net)), min = Math.min(0, ...bs.map(b => b.net));
+  const top = Math.max(...bs.map(b => b.rev), ...bs.map(b => b.net)), max = top > 0 ? top : 100, min = Math.min(0, ...bs.map(b => b.net));
   const L = 44, R = 6, T = 22, B = 26, ih = H - T - B, iw = W - L - R, y = v => T + (max - v) / (max - min) * ih;
-  const bw = iw / N, gap = Math.max(3, bw * .22), every = Math.ceil(N / Math.max(1, Math.floor(iw / 58)));
+  const bw = iw / N, gap = Math.max(3, bw * .22), every = Math.ceil(N / Math.max(1, Math.floor(iw / (period === 'month' || period === 'year' ? 34 : 56)))); // label every bar when it fits
   const ticks = [0, max / 2, max].concat(min < 0 ? [min] : []);
   const tl = t => Math.abs(t) >= 1000 ? (t < 0 ? '−' : '') + '$' + (Math.abs(t) / 1000).toFixed(1) + 'k' : money0(t);
   let h = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" class="' + (t === 0 ? 'g0' : 'g') + '"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + tl(t) + '</text>').join('');
