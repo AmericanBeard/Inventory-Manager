@@ -6,3 +6,4 @@ resale-ledger-*.json
 .claude/
 .DS_Store
 Thumbs.db
+flip-tracker-*.json

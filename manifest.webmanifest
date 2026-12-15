@@ -1,6 +1,6 @@
 {
-  "name": "Resale Ledger",
-  "short_name": "Resale Ledger",
+  "name": "Flip Tracker",
+  "short_name": "Flip Tracker",
   "description": "Inventory, profit and supply-cost tracker for online resellers. Your data stays on your computer.",
   "start_url": "./",
   "scope": "./",

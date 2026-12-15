@@ -1,4 +1,4 @@
-// Resale Ledger — all app logic. Data lives in this browser (IndexedDB) and,
+// Flip Tracker — all app logic. Data lives in this browser (IndexedDB) and,
 // optionally, in a .json file on your computer that you pick.
 {
 /* ---------- helpers ---------- */
@@ -44,7 +44,7 @@ async function kvDel(k) { const d = await idb(); return new Promise((res) => { c
 
 /* ---------- storage: linked file (Chrome / Edge) ---------- */
 const canFile = 'showSaveFilePicker' in window;
-const FILE_TYPES = [{description: 'Resale Ledger data', accept: {'application/json': ['.json']}}];
+const FILE_TYPES = [{description: 'Flip Tracker data', accept: {'application/json': ['.json']}}];
 async function writeFile() {
   if (!fileHandle || !fileOK) return;
   try {
@@ -56,7 +56,7 @@ async function writeFile() {
 }
 async function readFile(h) { const f = await h.getFile(); return validate(JSON.parse(await f.text())); }
 function validate(d) {
-  if (!d || typeof d !== 'object' || !Array.isArray(d.items) || !Array.isArray(d.supplies)) throw new Error('That file isn’t a Resale Ledger data file.');
+  if (!d || typeof d !== 'object' || !Array.isArray(d.items) || !Array.isArray(d.supplies)) throw new Error('That file isn’t a Flip Tracker data file.');
   return {app: 'resale-ledger', version: 1, items: d.items, supplies: d.supplies, settings: {...DEFAULT_SETTINGS, ...(d.settings || {})}, imports: Array.isArray(d.imports) ? d.imports : [], lots: Array.isArray(d.lots) ? d.lots : [],updatedAt: d.updatedAt || null, lastBackup: d.lastBackup || null};
 }
 async function useFile(h, d) {
@@ -841,7 +841,7 @@ $('#backupBtn').addEventListener('click', async () => {
   if (ids.length) toast('Packing ' + ids.length + ' photo' + (ids.length === 1 ? '' : 's') + ' into the backup…');
   for (const id of ids) { const b = await kvGet('photo:' + id).catch(() => null); if (b) photos[id] = await blobToData(b); }
   data.lastBackup = nowISO();
-  download('resale-ledger-backup-' + ymd(today()) + '.json', JSON.stringify(ids.length ? {...data, photos} : data, null, 1), 'application/json');
+  download('flip-tracker-backup-' + ymd(today()) + '.json', JSON.stringify(ids.length ? {...data, photos} : data, null, 1), 'application/json');
   await save(); toast('Backup downloaded' + (ids.length ? ' with ' + Object.keys(photos).length + ' photos' : ''));
 });
 $('#restoreBtn').addEventListener('click', () => $('#restoreInput').click());
@@ -871,7 +871,7 @@ $('#exportBtn').addEventListener('click', () => {
 /* ---------- data file buttons ---------- */
 $('#linkFile').addEventListener('click', async () => {
   try {
-    const h = await window.showSaveFilePicker({suggestedName: 'resale-ledger-data.json', types: FILE_TYPES});
+    const h = await window.showSaveFilePicker({suggestedName: 'flip-tracker-data.json', types: FILE_TYPES});
     await useFile(h); toast('Now saving to ' + h.name);
   } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t use that file'); }
 });
@@ -1187,7 +1187,7 @@ document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.close
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#installBtn').hidden = false; });
 $('#installBtn').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#installBtn').hidden = true; });
-window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; toast('Installed. Find Resale Ledger in your Start menu.'); });
+window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; toast('Installed. Find Flip Tracker in your Start menu.'); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});

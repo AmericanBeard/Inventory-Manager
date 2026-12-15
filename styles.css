@@ -1,4 +1,4 @@
-/* Resale Ledger styles. Change the colours here to re-theme the whole app. */
+/* Flip Tracker styles. Change the colours here to re-theme the whole app. */
 :root{color-scheme:light dark;
 /* base: warm off-white by day, soft ink-blue by night */
 --bg:light-dark(#fbfaf7,#14161d);--panel:light-dark(#f3f1ec,#1d202a);--ink:light-dark(#1f2330,#eceef4);--mute:light-dark(#626878,#a3a9b8);--line:light-dark(#e7e3dc,#2b2f3c);

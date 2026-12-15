@@ -1,6 +1,6 @@
-// Lets Resale Ledger open with no internet connection.
+// Lets Flip Tracker open with no internet connection.
 // Bump VERSION whenever you change any app file so installed copies pick up the update.
-const VERSION = 'v15';
+const VERSION = 'v16';
 const CACHE = 'resale-ledger-' + VERSION;
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'barcode.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];

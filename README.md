@@ -1,9 +1,9 @@
-# Resale Ledger
+# Flip Tracker
 
 A free inventory and profit tracker for people who resell on eBay and similar marketplaces.
 It installs like an app, works offline, and **keeps your data on your own computer**. There's no account, no server and no subscription.
 
-![Resale Ledger icon](icons/icon-192.png)
+![Flip Tracker icon](icons/icon-192.png)
 
 ## What it does
 
@@ -22,7 +22,7 @@ It installs like an app, works offline, and **keeps your data on your own comput
 
 1. Open the app link in **Chrome** or **Microsoft Edge**: **<https://americanbeard.github.io/Inventory-Manager/>**
 2. Click the **Install** icon at the right end of the address bar, or the **Install app** button in the app.
-3. Resale Ledger now has its own window and a Start menu / Dock icon, and it works without internet.
+3. Flip Tracker now has its own window and a Start menu / Dock icon, and it works without internet.
 
 It starts empty. Click **Show sample data** if you want to look around with example numbers first. Sample data is never saved and goes away when you add your first item.
 
