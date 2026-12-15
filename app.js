@@ -1256,6 +1256,7 @@ async function applyImport() {
 }
 $('#importBtn').addEventListener('click', openImport);
 $('#importBtn2').addEventListener('click', openImport);
+$('#addImport').addEventListener('click', openImport);
 $('#impPick').addEventListener('click', () => $('#impInput').click());
 $('#impInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadImport(f); });
 $('#impBack').addEventListener('click', () => { $('#impStart').hidden = false; $('#impPreview').hidden = true; $('#impFoot').hidden = true; });
