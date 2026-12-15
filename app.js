@@ -622,7 +622,7 @@ function resplit(lot) {
 }
 // A pasted list -> rows. "19x Dell desktop", "x19 Dell desktop", "19 x Dell desktop" and "Dell desktop x19" all mean 19 of them.
 // ", 120" (or "| 120" or "$120") on the end is what each is worth. A value needs that mark so "Cisco 2960" stays a title.
-const MAXQ = 500;
+const MAXQ = 999;
 function parseLotLine(line) {
   line = String(line).trim(); if (!line) return null;
   let qty = 1, m;
@@ -665,7 +665,7 @@ const lotRowsRead = () => [...document.querySelectorAll('#lotRows .lrow')].map(e
   const raw = el.querySelector('.lr-t').value.trim(), p = parseLotLine(raw), typed = p && p.title !== raw;
   return {el, title: typed ? p.title : raw, qty: typed && p.qty > 1 ? p.qty : Math.min(MAXQ, Math.max(1, Math.round(n(el.querySelector('.lr-q').value)) || 1)),
     est: n(el.querySelector('.lr-e').value) || (typed ? p.est : 0)};
-}).filter(r => r.title);
+}).filter(r => r.title || r.qty > 1); // a blank name with How many above 1 is a pile of mixed items, named after the lot
 function renderLot() {
   const split = $('#l_split').value, total = n($('#l_total').value), lot = lotEditing;
   $('#lotDlg').classList.toggle('byval', split === 'value');
@@ -756,8 +756,11 @@ $('#lotForm').addEventListener('submit', async e => {
     if (i.boughtDate === prev.date) i.boughtDate = lot.date; // moving the lot's date moves its items
   });
   const added = [], t0 = Date.now();
+  // Unnamed items become "Flea market Dec 14 #1", "#2"… carrying on from the lot's highest number. Rename each one when you list it.
+  const tag = lot.name + ' #', esc_ = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let num = Math.max(0, ...lotItems(lot.id).map(i => +((String(i.title).match(new RegExp('^' + esc_ + '(\\d+)$')) || [])[1] || 0)));
   fresh.forEach((f, k) => {
-    const it = clean({id: uid(), sku: nextSku(), title: f.title, category: lot.category, source: lot.source, bin: lot.bin, boughtDate: lot.date, cost: 0, lot: lot.id, est: f.est || null,
+    const it = clean({id: uid(), sku: nextSku(), title: f.title || tag + (++num), category: lot.category, source: lot.source, bin: lot.bin, boughtDate: lot.date, cost: 0, lot: lot.id, est: f.est || null,
       createdAt: new Date(t0 + k).toISOString(), updatedAt: nowISO()});
     data.items.push(it); added.push(it);
   });
