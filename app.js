@@ -620,17 +620,19 @@ function resplit(lot) {
   const costs = allocate(lot.total, lotWeights(lot.split, its.map(i => n(i.est))));
   its.forEach((i, k) => { if (i.cost !== costs[k]) { i.cost = costs[k]; i.updatedAt = nowISO(); } });
 }
-// "10x 8GB RAM stick, 6" -> 10 lines of "8GB RAM stick" worth $6 each. A value needs a comma, | or $ so "Cisco 2960" stays a title.
-function parseLotLines(text) {
-  const out = [];
-  for (let line of String(text).split(/\r?\n/)) {
-    line = line.trim(); if (!line) continue;
-    let qty = 1, m = line.match(/^(\d{1,3})\s*[x×]\s+(.+)$/i); if (m) { qty = Math.max(1, +m[1]); line = m[2].trim(); }
-    let est = 0; m = line.match(/^(.*?)\s*(?:,|\||\$)\s*\$?\s*(\d+(?:\.\d{1,2})?)\s*$/); if (m && m[1].trim()) { line = m[1].trim(); est = +m[2]; }
-    for (let k = 0; k < Math.min(qty, 500); k++) out.push({title: line, est});
-  }
-  return out;
+// A pasted list -> rows. "19x Dell desktop", "x19 Dell desktop", "19 x Dell desktop" and "Dell desktop x19" all mean 19 of them.
+// ", 120" (or "| 120" or "$120") on the end is what each is worth. A value needs that mark so "Cisco 2960" stays a title.
+const MAXQ = 500;
+function parseLotLine(line) {
+  line = String(line).trim(); if (!line) return null;
+  let qty = 1, m;
+  if ((m = line.match(/^(\d{1,3})\s*[x×]\s+(.+)$/i)) || (m = line.match(/^[x×]\s*(\d{1,3})\s+(.+)$/i))) { qty = +m[1]; line = m[2].trim(); }
+  let est = 0; m = line.match(/^(.*?)\s*(?:,|\||\$)\s*\$?\s*(\d+(?:\.\d{1,2})?)\s*$/); if (m && m[1].trim()) { line = m[1].trim(); est = +m[2]; }
+  if (qty === 1 && (m = line.match(/^(.+?)\s+(?:[x×]\s*(\d{1,3})|(\d{1,3})\s*[x×])$/i))) { qty = +(m[2] || m[3]); line = m[1].trim(); }
+  return {title: line, qty: Math.min(MAXQ, Math.max(1, qty || 1)), est};
 }
+// Rows -> one entry per physical item, which is what the cost gets split across.
+const lotUnits = rows => rows.flatMap(r => Array.from({length: r.qty}, () => ({title: r.title, est: r.est})));
 let lotEditing = null;
 function openLot(lot) {
   if (demo) { toast(SAMPLE_MSG); return; }
@@ -639,14 +641,36 @@ function openLot(lot) {
   $('#lotIntro').hidden = !!lot;
   $('#l_name').value = lot?.name || ''; $('#l_date').value = lot?.date || ymd(today()); $('#l_total').value = lot?.total ?? '';
   $('#l_src').value = lot?.source || ''; $('#l_cat').value = lot?.category || ''; $('#l_bin').value = lot?.bin || lastBin; $('#l_split').value = lot?.split || 'even';
-  $('#l_new').value = ''; $('#l_newL').textContent = lot ? 'Found more in the lot? Add them here, one per line' : 'Items in the lot, one per line';
+  $('#lotRows').innerHTML = ''; addLotRow(); $('#l_newL').textContent = lot ? 'Found more in the lot? Add them here' : 'What’s in the lot';
   $('#delLot').hidden = !lot; $('#lotHave').hidden = !lot;
   renderLot();
-  $('#lotDlg').showModal(); setTimeout(() => (lot ? $('#l_new') : $('#l_name')).focus(), 30);
+  $('#lotDlg').showModal(); setTimeout(() => (lot ? $('#lotRows .lr-t') : $('#l_name')).focus(), 30);
 }
+/* item rows in the lot window: name, how many, and (when splitting by value) what each is worth */
+function addLotRow(after, r = {}) {
+  const el = document.createElement('div'); el.className = 'lrow';
+  el.innerHTML = '<input class="lr-t" placeholder="Dell OptiPlex desktop" aria-label="Item" maxlength="120" enterkeyhint="next">'
+    + '<div class="qty"><button type="button" data-q="-1" aria-label="One fewer">−</button><input class="lr-q num" type="number" min="1" max="' + MAXQ + '" step="1" inputmode="numeric" value="1" aria-label="How many"><button type="button" data-q="1" aria-label="One more">+</button></div>'
+    + '<input class="lr-e num" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Worth each" aria-label="Worth each">'
+    + '<span class="lr-c num" aria-live="polite"></span>'
+    + '<button type="button" class="lrdel" aria-label="Remove this item">×</button>';
+  el.querySelector('.lr-t').value = r.title || '';
+  el.querySelector('.lr-q').value = r.qty || 1;
+  el.querySelector('.lr-e').value = r.est || '';
+  after ? after.after(el) : $('#lotRows').append(el);
+  return el;
+}
+// "x19 Dell desktops" typed in the item box counts as 19 right away, before it's tidied into How many.
+const lotRowsRead = () => [...document.querySelectorAll('#lotRows .lrow')].map(el => {
+  const raw = el.querySelector('.lr-t').value.trim(), p = parseLotLine(raw), typed = p && p.title !== raw;
+  return {el, title: typed ? p.title : raw, qty: typed && p.qty > 1 ? p.qty : Math.min(MAXQ, Math.max(1, Math.round(n(el.querySelector('.lr-q').value)) || 1)),
+    est: n(el.querySelector('.lr-e').value) || (typed ? p.est : 0)};
+}).filter(r => r.title);
 function renderLot() {
   const split = $('#l_split').value, total = n($('#l_total').value), lot = lotEditing;
-  const have = lot ? lotItems(lot.id) : [], fresh = parseLotLines($('#l_new').value);
+  $('#lotDlg').classList.toggle('byval', split === 'value');
+  const rows = lotRowsRead(), fresh = lotUnits(rows);
+  const have = lot ? lotItems(lot.id) : [];
   // Estimated values typed into the list for items already in the lot.
   const est = id => { const el = $('#lotList input[data-est="' + id + '"]'); return el ? n(el.value) : n(have.find(i => i.id === id)?.est); };
   const all = [...have.map(i => ({title: i.title, est: est(i.id), it: i})), ...fresh];
@@ -663,18 +687,66 @@ function renderLot() {
   }
   const nn = all.length;
   $('#lotSum').innerHTML = nn ? '<span class="mute">' + nn + ' item' + (nn === 1 ? '' : 's') + (split === 'value' ? ', split by value' : '') + '</span><b class="num">' + (split === 'value' ? money(total) + ' total' : money(costs[0] || 0) + ' each' + (costs.some(c => c !== costs[0]) ? ' (± 1¢)' : '')) + '</b>' : '';
-  const shown = fresh.slice(0, 40), off = have.length;
-  $('#lotPrev').innerHTML = fresh.length ? shown.map((f, k) => '<div class="irow"><span class="t">' + esc(f.title) + '<small>New' + (f.est ? ' · worth about ' + money(f.est) : '') + '</small></span><span class="num r">' + money(costs[off + k]) + '</span></div>').join('')
-    + (fresh.length > 40 ? '<p class="mute">and ' + (fresh.length - 40) + ' more</p>' : '') : '';
+  // Cost of one of each row, shown on the row. Rows are blank until they have a name.
+  let off = have.length;
+  for (const el of document.querySelectorAll('#lotRows .lrow')) el.querySelector('.lr-c').textContent = '';
+  for (const r of rows) { const c = costs.slice(off, off + r.qty); off += r.qty;
+    r.el.querySelector('.lr-c').textContent = total ? money(c[0]) : ''; }
   $('#lotSave').textContent = lot ? (fresh.length ? 'Save and add ' + fresh.length : 'Save') : fresh.length ? 'Add ' + fresh.length + ' item' + (fresh.length === 1 ? '' : 's') : 'Save';
 }
-['#l_total', '#l_new'].forEach(s => $(s).addEventListener('input', renderLot));
+$('#l_total').addEventListener('input', renderLot);
 $('#l_split').addEventListener('change', renderLot);
+$('#lotAddRow').addEventListener('click', () => { addLotRow().querySelector('.lr-t').focus(); renderLot(); });
+$('#lotRows').addEventListener('input', renderLot);
+$('#lotRows').addEventListener('click', e => {
+  const row = e.target.closest('.lrow'); if (!row) return;
+  const q = e.target.closest('[data-q]');
+  if (q) { const el = row.querySelector('.lr-q'); el.value = Math.min(MAXQ, Math.max(1, (Math.round(n(el.value)) || 1) + +q.dataset.q)); renderLot(); }
+  if (e.target.closest('.lrdel')) {
+    const next = row.nextElementSibling || row.previousElementSibling; row.remove();
+    if (!$('#lotRows .lrow')) addLotRow();
+    (next || $('#lotRows .lrow')).querySelector('.lr-t').focus(); renderLot();
+  }
+});
+// Enter moves to a new row instead of saving the whole lot.
+$('#lotRows').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input')) return;
+  e.preventDefault();
+  const row = e.target.closest('.lrow'), nxt = row.nextElementSibling;
+  if (nxt) nxt.querySelector('.lr-t').focus();
+  else if (row.querySelector('.lr-t').value.trim()) { addLotRow().querySelector('.lr-t').focus(); renderLot(); }
+});
+// Pasting several lines into an item box turns each line into its own row.
+$('#lotRows').addEventListener('paste', e => {
+  if (!e.target.matches('.lr-t')) return;
+  const text = e.clipboardData?.getData('text') || '';
+  const parsed = text.split(/\r?\n/).map(parseLotLine).filter(Boolean);
+  if (parsed.length < 2 && !/^\s*(\d{1,3}\s*[x×]|[x×]\s*\d)/i.test(text)) return;
+  e.preventDefault();
+  let row = e.target.closest('.lrow');
+  parsed.forEach((p, k) => {
+    if (k === 0 && !row.querySelector('.lr-t').value.trim()) { row.querySelector('.lr-t').value = p.title; row.querySelector('.lr-q').value = p.qty; row.querySelector('.lr-e').value = p.est || ''; }
+    else row = addLotRow(row, p);
+  });
+  if (parsed.some(p => p.est) && $('#l_split').value !== 'value') $('#l_split').value = 'value';
+  renderLot();
+});
+// Typing "x19 Dell desktops" in the item box moves the 19 into How many when you leave the box.
+$('#lotRows').addEventListener('focusout', e => {
+  if (!e.target.matches('.lr-t')) return;
+  const row = e.target.closest('.lrow'), p = parseLotLine(e.target.value);
+  if (!p || (p.title === e.target.value.trim())) return;
+  e.target.value = p.title;
+  if (p.qty > 1) row.querySelector('.lr-q').value = p.qty;
+  if (p.est) row.querySelector('.lr-e').value = p.est;
+  renderLot();
+});
 $('#lotList').addEventListener('input', e => { if (e.target.dataset.est) renderLot(); });
 $('#lotForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const fresh = parseLotLines($('#l_new').value), prev = lotEditing;
-  if (!prev && !fresh.length) { toast('List at least one item in the lot'); $('#l_new').focus(); return; }
+  document.activeElement?.blur?.(); // tidies an "x19 …" box the cursor is still in
+  const fresh = lotUnits(lotRowsRead()), prev = lotEditing;
+  if (!prev && !fresh.length) { toast('Add at least one item to the lot'); $('#lotRows .lr-t').focus(); return; }
   const before = JSON.parse(JSON.stringify(data));
   const lot = clean({id: prev?.id || uid(), name: $('#l_name').value.trim(), date: $('#l_date').value, total: Math.round(n($('#l_total').value) * 100) / 100,
     source: $('#l_src').value.trim(), category: $('#l_cat').value.trim(), bin: binOf($('#l_bin').value), split: $('#l_split').value, createdAt: prev?.createdAt || nowISO()});
