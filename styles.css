@@ -127,6 +127,9 @@ body[data-view=inv] #inventory{min-height:calc(100vh - 80px)}
 .pill.warn{background:var(--t-butter);color:light-dark(#9a5b00,#ffd58a);font-size:12px}
 .setcost{width:96px;margin-left:auto;text-align:right}
 .ipick{display:grid;gap:8px}
+.ires{display:grid;gap:4px}.ires:empty{display:none}
+.ires button{text-align:left;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.ires button:hover,.ires button:focus-visible{border-color:var(--blue)}
 .icost{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.icost input{flex:1;min-width:0}
 .pnlfoot{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px;font-size:14px}
 .pnlempty+.pnlfoot{border-top:0}

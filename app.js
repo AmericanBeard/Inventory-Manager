@@ -1170,15 +1170,15 @@ function splitLabel(label, skuMap) {
 function renderImport() {
   const m = impLines.filter(l => l.status === 'sku'), a = impLines.filter(l => l.status === 'ask'), d = impLines.filter(l => l.status === 'done');
   const pay = [...m, ...a].reduce((t, l) => t + l.payout, 0);
-  const stock = data.items.filter(i => !i.soldDate).sort((x, y) => String(x.title).localeCompare(y.title));
+  const stock = impStock();
   const opt = (l) => {
     const s = l.sug || [], b = (l.inBin || []).filter(id => !s.includes(id));
     const sug = stock.filter(i => s.includes(i.id)), bin = stock.filter(i => b.includes(i.id)), rest = stock.filter(i => !s.includes(i.id) && !b.includes(i.id));
-    const o = i => '<option value="' + esc(i.id) + '"' + (l.target === i.id ? ' selected' : '') + '>' + esc((i.bin ? i.bin + ' · ' : '') + i.sku + ' · ' + i.title) + '</option>';
+    const o = gs => { const r = impRep(gs, l); return '<option value="' + esc(r.id) + '"' + (l.target === r.id ? ' selected' : '') + '>' + esc(impLabel(gs, r, l.target === r.id)) + '</option>'; };
     return '<option value="">Skip this sale</option><option value="new"' + (l.target === 'new' ? ' selected' : '') + '>Add as a new item</option>'
-      + (sug.length ? '<optgroup label="Looks like">' + sug.map(o).join('') + '</optgroup>' : '')
-      + (bin.length ? '<optgroup label="' + esc('In ' + lw() + ' ' + l.bin) + '">' + bin.map(o).join('') + '</optgroup>' : '')
-      + (rest.length ? '<optgroup label="Your items in stock">' + rest.map(o).join('') + '</optgroup>' : '');
+      + (sug.length ? '<optgroup label="Looks like">' + impGroups(sug).map(o).join('') + '</optgroup>' : '')
+      + (bin.length ? '<optgroup label="' + esc('In ' + lw() + ' ' + l.bin) + '">' + impGroups(bin).map(o).join('') + '</optgroup>' : '')
+      + (rest.length ? '<optgroup label="Your items in stock">' + impGroups(rest).map(o).join('') + '</optgroup>' : '');
   };
   const line = l => '<span class="t">' + esc(l.title || 'Untitled') + '<small>' + esc([l.sku ? 'Label ' + l.sku : 'No custom label', l.date ? short(parse(l.date)) : '', 'you got ' + money(l.payout) + (l.estimated ? ' (estimated)' : ''), l.qty > 1 ? 'qty ' + l.qty : ''].filter(Boolean).join(' · ')) + '</small></span>';
   const byId = id => data.items.find(i => i.id === id);
@@ -1186,6 +1186,7 @@ function renderImport() {
     '<div class="isum"><div><b>' + m.length + '</b><span>matched by SKU</span></div><div><b>' + a.length + '</b><span>need you to pick</span></div><div><b>' + d.length + '</b><span>already imported</span></div><div><b class="num">' + money0(pay) + '</b><span>payout to import</span></div></div>'
     + (impLines.some(l => l.estimated) ? '<p class="mute" style="font-size:14px;margin-top:10px">This report has no net amount column, so fees are estimated from your Settings. The Transaction report from Payments has exact fees.</p>' : '')
     + (a.length ? '<h3 style="margin-top:18px">Which item was this?</h3><p class="mute" style="font-size:14px">These sales have no matching SKU. Pick the item, add it as new, or skip it.</p><div class="ilist">' + a.map((l, i) => '<div class="irow">' + line(l) + '<div class="ipick"><select data-imp="' + impLines.indexOf(l) + '" aria-label="Match for ' + esc(l.title) + '">' + opt(l) + '</select>'
+      + (stock.length ? '<input type="search" class="isearch" data-impq="' + impLines.indexOf(l) + '" placeholder="Or search your items" aria-label="Search your items for ' + esc(l.title) + '" autocomplete="off"><div class="ires" id="ires' + impLines.indexOf(l) + '"></div>' : '')
       + (l.target === 'new' ? '<label class="icost">What you paid<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Not sure" data-impcost="' + impLines.indexOf(l) + '" value="' + esc(l.cost ?? '') + '"></label>' : '') + '</div></div>').join('') + '</div>' : '')
     + (m.length ? '<details class="imatched"' + (a.length ? '' : ' open') + ' style="margin-top:14px"><summary>' + m.length + ' sale' + (m.length === 1 ? '' : 's') + ' matched by SKU</summary><div class="ilist">' + m.map(l => { const it = byId(l.target); return '<div class="irow">' + line(l) + '<span class="mute" style="font-size:14px">' + (it.soldDate && !it.ebayKey ? 'Replaces your manual sale numbers' : 'Marks ' + esc(it.sku) + ' sold') + '</span></div>'; }).join('') + '</div></details>' : '')
     + (!m.length && !a.length ? '<p style="margin-top:14px">Everything in this report has already been imported.</p>' : '');
@@ -1194,9 +1195,43 @@ function renderImport() {
   $('#impGo').textContent = n ? 'Import ' + n + ' sale' + (n === 1 ? '' : 's') : 'Nothing to import';
   $('#impGo').disabled = !n;
 }
-$('#impPreview').addEventListener('input', e => { const c = e.target.closest('[data-impcost]'); if (c) impLines[+c.dataset.impcost].cost = c.value; });
-$('#impPreview').addEventListener('change', e => { const s = e.target.closest('select[data-imp]'); if (!s) return; impLines[+s.dataset.imp].target = s.value;
-  if (s.value === 'new') setTimeout(() => $('[data-impcost="' + s.dataset.imp + '"]')?.focus(), 0); const used = impLines.filter(l => l.target && l.target !== 'new'); renderImport(); if (new Set(used.map(l => l.target)).size < used.length) toast('Two sales are matched to the same item. Check your picks.'); });
+// Matching helpers. Identical items (same name, cost, lot, location and owner) show once as "× 20",
+// and each sale picking that group gets the next one nobody else has picked.
+const impStock = () => data.items.filter(i => !i.soldDate).sort((x, y) => String(x.title).localeCompare(y.title) || String(x.sku).localeCompare(y.sku));
+const impKey = i => [norm(i.title), i.lot || '', i.lot ? '' : n(i.cost), binOf(i.bin), ownerOf(i)].join('|');
+function impGroups(list) { const g = new Map(); for (const i of list) { const k = impKey(i); if (!g.has(k)) g.set(k, []); g.get(k).push(i); } return [...g.values()]; }
+function impRep(gs, l) {
+  const taken = new Set(impLines.filter(x => x !== l && x.target && x.target !== 'new').map(x => x.target));
+  return gs.find(i => i.id === l.target) || gs.find(i => !taken.has(i.id)) || gs[0];
+}
+// Once picked, a group shows the exact SKU this sale will mark sold.
+const impLabel = (gs, r, picked) => (r.bin ? r.bin + ' · ' : '') + (gs.length > 1 && picked ? r.sku + ' · ' + r.title + ' (one of ' + gs.length + ' alike)' : gs.length > 1 ? r.title + ' × ' + gs.length + ' (' + gs[0].sku + ' to ' + gs[gs.length - 1].sku + ')' : r.sku + ' · ' + r.title);
+// Search: every word typed must appear in the item's name, SKU or location.
+function impSearch(idx, q) {
+  const box = $('#ires' + idx); if (!box) return;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) { box.innerHTML = ''; return; }
+  const hits = impGroups(impStock().filter(i => { const h = (i.title + ' ' + i.sku + ' ' + (i.bin || '')).toLowerCase(); return words.every(w => h.includes(w)); }));
+  box.innerHTML = hits.length ? hits.slice(0, 8).map(gs => { const r = impRep(gs, impLines[idx]); return '<button type="button" data-impset="' + idx + '" data-id="' + esc(r.id) + '">' + esc(impLabel(gs, r)) + '</button>'; }).join('')
+    + (hits.length > 8 ? '<small class="mute">' + (hits.length - 8) + ' more. Type more of the name to narrow it down.</small>' : '')
+    : '<small class="mute">Nothing in stock matches “' + esc(q.trim()) + '”.</small>';
+}
+function impSet(idx, id) {
+  impLines[idx].target = id;
+  if (id === 'new') setTimeout(() => $('[data-impcost="' + idx + '"]')?.focus(), 0);
+  const used = impLines.filter(l => l.target && l.target !== 'new'); renderImport();
+  if (new Set(used.map(l => l.target)).size < used.length) toast('Two sales are matched to the same item. Check your picks.');
+}
+$('#impPreview').addEventListener('input', e => {
+  const c = e.target.closest('[data-impcost]'); if (c) impLines[+c.dataset.impcost].cost = c.value;
+  const q = e.target.closest('[data-impq]'); if (q) impSearch(+q.dataset.impq, q.value);
+});
+$('#impPreview').addEventListener('keydown', e => { // Enter picks the top result
+  const q = e.target.closest('[data-impq]'); if (!q || e.key !== 'Enter') return;
+  e.preventDefault(); const b = $('#ires' + q.dataset.impq + ' [data-impset]'); if (b) b.click();
+});
+$('#impPreview').addEventListener('click', e => { const b = e.target.closest('[data-impset]'); if (b) impSet(+b.dataset.impset, b.dataset.id); });
+$('#impPreview').addEventListener('change', e => { const s = e.target.closest('select[data-imp]'); if (s) impSet(+s.dataset.imp, s.value); });
 async function applyImport() {
   const before = JSON.parse(JSON.stringify(data)); let count = 0;
   data.imports = data.imports || [];
