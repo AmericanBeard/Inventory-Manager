@@ -127,6 +127,9 @@ const cutOf = it => ownerOf(it) ? Math.min(100, Math.max(0, n(it.cut))) : 100;
 const shareOf = it => ownerOf(it) ? Math.round(payoutOf(it) * cutOf(it)) / 100 : payoutOf(it);
 const theirsOf = it => Math.round((payoutOf(it) - shareOf(it)) * 100) / 100;
 const profitOf = it => shareOf(it) - n(it.cost);
+// Where an item sold (eBay, OfferUp, a yard sale…). eBay imports and older sales with eBay fees count as eBay.
+const viaOf = it => String(it.soldVia || '').trim() || (it.ebayKey ? 'eBay' : '');
+const VIAS = ['eBay', 'Facebook Marketplace', 'OfferUp', 'Mercari', 'Poshmark', 'Craigslist', 'Depop', 'Whatnot', 'In person'];
 function metrics(a, b) {
   const inR = s => { const d = parse(s); return d && d >= a && d < b; };
   const sold = items.filter(i => i.soldDate && inR(i.soldDate));
@@ -165,7 +168,24 @@ function renderHero() {
     ['Supplies & fees', money0(m.sup), '']];
   $('#kpis').innerHTML = k.map(x => '<div class="kpi"><span class="mute">' + x[0] + '</span><b class="num">' + x[1] + '</b>' + x[2] + '</div>').join('');
   $('#chartcap').textContent = 'Money received (pale) and net profit (solid), last ' + BUCKETS[period] + ' ' + UNITS[period];
-  drawChart();
+  drawChart(); renderMarkets(s, e);
+}
+function renderMarkets(a, b) {
+  const inR = s => { const d = parse(s); return d && d >= a && d < b; };
+  const sold = items.filter(i => i.soldDate && inR(i.soldDate)), by = new Map();
+  for (const i of sold) { const k = viaOf(i) || 'Not recorded'; if (!by.has(k)) by.set(k, []); by.get(k).push(i); }
+  const ms = [...by].map(([name, its]) => {
+    const dts = its.map(i => ddiff(parse(i.boughtDate), parse(i.soldDate))).filter(x => x >= 0);
+    const fees = its.reduce((t, i) => t + n(i.fees) + n(i.ship), 0);
+    return {name, k: its.length, rev: its.reduce((t, i) => t + payoutOf(i), 0), p: its.reduce((t, i) => t + profitOf(i), 0), fees, days: dts.length ? dts.reduce((x, y) => x + y, 0) / dts.length : null};
+  }).sort((x, y) => (x.name === 'Not recorded') - (y.name === 'Not recorded') || y.p - x.p);
+  const tot = ms.reduce((t, m) => t + Math.max(0, m.p), 0);
+  $('#mktcap').textContent = ms.length ? 'Sales ' + NAMES[period][0] + ' by where they sold. Profit here is before supplies.' : 'No sales ' + NAMES[period][0] + ' yet. When you mark something sold, say where, and each market shows up here.';
+  $('#mkts').innerHTML = ms.map(m => '<div class="mkt' + (m.name === 'Not recorded' ? ' none' : '') + '"><span class="mn">' + esc(m.name) + '</span>'
+    + '<b class="num ' + (m.p < 0 ? 'neg' : '') + '">' + money0(m.p) + '</b><span class="ml">profit' + (tot > 0 && m.p > 0 ? ' · ' + Math.round(m.p / tot * 100) + '% of the total' : '') + '</span>'
+    + '<div class="bar"><i style="width:' + (tot > 0 ? Math.max(0, m.p) / tot * 100 : 0) + '%"></i></div>'
+    + '<dl><dt>Sold</dt><dd class="num">' + m.k + '</dd><dt>Received</dt><dd class="num">' + money0(m.rev) + '</dd><dt>Avg profit</dt><dd class="num">' + money(m.p / m.k) + '</dd><dt>Avg days to sell</dt><dd class="num">' + (m.days == null ? '—' : Math.round(m.days)) + '</dd>'
+    + (m.fees > .004 ? '<dt>Fees and shipping</dt><dd class="num">' + money0(m.fees) + '</dd>' : '') + '</dl></div>').join('');
 }
 function drawChart() {
   const svg = $('#chart'), W = svg.clientWidth || 600, H = 260;
@@ -287,7 +307,7 @@ function groupRow(its, key, open, T) {
 }
 function oneRow(i, T, cls) {
     const sold = !!i.soldDate, a = ageOf(i), p = profitOf(i);
-    const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
+    const status = sold ? '<span class="pill s">Sold ' + esc(short(parse(i.soldDate))) + '</span>' + (viaOf(i) ? '<small class="via">' + esc(viaOf(i)) + '</small>' : '') : '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td><button class="sku" type="button" data-label="' + esc(i.id) + '" title="Barcode label">' + esc(i.sku) + '</button>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '')
       + setlocBox([i.id], i.title) + '</td>'
       + '<td class="ttl">' + (i.photos?.length ? '<img class="tthumb" data-thumb="' + esc(i.photos[0]) + '" data-view="' + esc(i.id) + '" alt="" title="' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '">' : '') + esc(i.title) + (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '') + '<small>' + esc([i.category, i.source].filter(Boolean).join(' · ')) + '</small></td>'
@@ -410,6 +430,8 @@ function apply() {
   renderHero(); renderHealth(); renderTable(); renderSupplies(); renderPeople(); renderData();
   const owners = [...new Set(data.items.map(ownerOf).filter(Boolean))].sort();
   $('#owners').innerHTML = owners.map(c => '<option value="' + esc(c) + '">').join('');
+  const used = data.items.map(viaOf).filter(Boolean), vias = [...new Set([...used, ...VIAS].map(v => v.trim()))].filter((v, k, a) => a.findIndex(x => x.toLowerCase() === v.toLowerCase()) === k);
+  $('#vias').innerHTML = vias.map(c => '<option value="' + esc(c) + '">').join('');
   const cats = [...new Set(items.map(i => i.category).filter(Boolean))], srcs = [...new Set(items.map(i => i.source).filter(Boolean))];
   $('#cats').innerHTML = cats.map(c => '<option value="' + esc(c) + '">').join('');
   $('#srcs').innerHTML = srcs.map(c => '<option value="' + esc(c) + '">').join('');
@@ -432,7 +454,9 @@ function sample() {
     const dts = Math.round(2 + r() * r() * 140);
     if (r() < .78 && dts <= d) {
       const sd = new Date(bd); sd.setDate(sd.getDate() + dts); const sp = Math.round(it.listPrice * (.78 + r() * .22) * 100) / 100;
-      Object.assign(it, {soldDate: ymd(sd), soldPrice: sp, fees: Math.round((sp * .1325 + .4) * 100) / 100, ship: Math.round((3 + r() * 6) * 100) / 100});
+      const via = r() < .6 ? 'eBay' : pick(['Facebook Marketplace', 'OfferUp', 'Mercari', 'In person']);
+      if (via === 'eBay' || via === 'Mercari') Object.assign(it, {soldDate: ymd(sd), soldVia: via, soldPrice: sp, fees: Math.round((sp * .1325 + .4) * 100) / 100, ship: Math.round((3 + r() * 6) * 100) / 100});
+      else Object.assign(it, {soldDate: ymd(sd), soldVia: via, payout: Math.round(sp * .85)}); // local cash sales: a bit less, but no fees
     }
     out.push(it);
   }
@@ -480,6 +504,7 @@ $('#copyEbay').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(t); toast('Copied “' + t + '”. Paste it into the eBay listing’s Custom label.'); }
   catch (e) { toast('Couldn’t copy. Select the label and copy it by hand.'); }
 });
+const lastVia = () => { try { return localStorage.getItem('rl_via') || ''; } catch (x) { return ''; } };
 function setSold(on) { $('#f_sold').checked = on; $('#soldFields').hidden = !on; if (on && !$('#f_sdate').value) $('#f_sdate').value = ymd(today()); calcProfit(); }
 function formItem() { return {owner: $('#f_owner').value, cut: $('#f_cut').value, payout: n($('#f_got').value)}; }
 function calcProfit() {
@@ -509,6 +534,7 @@ function openItem(it, sell) {
   $('#f_sku').value = it?.sku || nextSku(); $('#f_notes').value = it?.notes || '';
   $('#f_bin').value = it?.bin || (it ? '' : lastBin); showEbay();
   $('#f_sdate').value = it?.soldDate || ''; $('#f_got').value = it?.soldDate ? payoutOf(it) : '';
+  $('#f_via').value = it?.soldDate ? viaOf(it) : lastVia(); // a new sale starts with the market you used last
   $('#f_owner').value = it?.owner || ''; $('#f_cut').value = ownerOf(it || {}) ? cutOf(it) : ''; $('#f_paid').checked = !!it?.paidOut;
   ownerChanged(false);
   dlgPhotos = [...(it?.photos || [])]; phBusy = 0; renderDlgPhotos();
@@ -547,12 +573,13 @@ $('#itemForm').addEventListener('submit', async e => {
     lot: editing?.lot, est: editing?.est, photos: dlgPhotos.length ? [...dlgPhotos] : null,
     owner, cut: owner ?Math.min(100, Math.max(0, n($('#f_cut').value))) : null, paidOut: paid ? editing?.paidOut || ymd(today()) : null,
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
-    soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got,
+    soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got, soldVia: sold ? $('#f_via').value.trim() : null,
     soldPrice: keep ? editing.soldPrice : null, fees: keep ? editing.fees : null, ship: keep ? editing.ship : null,
     ebayKey: sold ? editing?.ebayKey : null, ebayOrder: sold ? editing?.ebayOrder : null,
     createdAt: editing?.createdAt || nowISO(), updatedAt: nowISO()});
   const prev = editing ? {...editing} : null;
   if (!prev) lastBin = obj.bin || ''; // the next new item starts in the same bin
+  if (obj.soldVia) try { localStorage.setItem('rl_via', obj.soldVia); } catch (x) {}
   $('#itemDlg').close();
   await put('items', obj);
   if (sold && !prev?.soldDate) toast('Sold · ' + money(profitOf(obj)) + ' profit' + (owner && !paid && theirsOf(obj) > .004 ? ' · you owe ' + owner + ' ' + money(theirsOf(obj)) : ''), prev ? () => put('items', prev) : null);
@@ -1120,7 +1147,7 @@ async function applyImport() {
   data.imports = data.imports || [];
   for (const l of impLines) {
     if (l.status === 'done' || !l.target) continue;
-    const sold = {soldDate: l.date || ymd(today()), payout: l.payout, soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, updatedAt: nowISO()};
+    const sold = {soldDate: l.date || ymd(today()), payout: l.payout, soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, soldVia: 'eBay', updatedAt: nowISO()};
     if (l.target === 'new') {
       const taken = l.skuGuess && data.items.some(i => String(i.sku).toUpperCase() === l.skuGuess);
       data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), cost: 0, notes: 'Imported from eBay. Add what you paid and the date you bought it.', createdAt: nowISO(), ...sold}));

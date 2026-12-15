@@ -122,6 +122,19 @@ body[data-view=inv] #inventory{min-height:calc(100vh - 80px)}
 
 /* stock health */
 .health{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);margin-top:24px}
+/* Where you sell: one card per market */
+.mkts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:18px}
+.mkt{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.mkt .mn{display:block;font-weight:700;font-size:16px}
+.mkt>b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;margin-top:6px;color:var(--c-mint)}
+.mkt>b.neg{color:var(--red)}
+.mkt .ml{font-size:13px;color:var(--mute)}
+.mkt .bar{margin:10px 0 12px;height:8px;background:var(--line)}
+.mkt .bar i{background:var(--f-sky)}
+.mkt:nth-child(5n+2) .bar i{background:var(--f-peach)}.mkt:nth-child(5n+3) .bar i{background:var(--c-mint)}.mkt:nth-child(5n+4) .bar i{background:var(--c-lilac)}.mkt:nth-child(5n+5) .bar i{background:var(--c-butter)}
+.mkt dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:14px}
+.mkt dt{color:var(--mute)}.mkt dd{margin:0;text-align:right;font-weight:600}
+.mkt.none{background:transparent;border-style:dashed}.mkt.none>b{color:var(--mute)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}
 .stat{background:var(--panel);border-radius:14px;padding:14px 16px}
 .stat b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:800;letter-spacing:-.02em}
@@ -337,3 +350,5 @@ dialog form{padding:22px;display:grid;gap:14px}
   .plabel:last-child{break-after:auto}
   .plabel svg{width:100%;height:100%;display:block}
 }
+.via{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+#markets{background:light-dark(#eef8f3,#152019)}

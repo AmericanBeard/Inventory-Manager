@@ -67,6 +67,14 @@
   </div>
 </section>
 
+<section class="band panelband" id="markets" aria-labelledby="mh">
+  <div class="wrap">
+    <h2 id="mh">Where you sell</h2>
+    <p class="mute" id="mktcap" style="font-size:15px;margin-top:4px"></p>
+    <div class="mkts" id="mkts"></div>
+  </div>
+</section>
+
 <section class="band" id="health" aria-labelledby="hh">
   <div class="wrap">
     <h2 id="hh">Inventory on hand</h2>
@@ -226,6 +234,7 @@
           <label>What you received<input id="f_got" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label>Date sold<input id="f_sdate" type="date"></label>
         </div>
+        <label>Where it sold<input id="f_via" list="vias" placeholder="eBay, OfferUp, cash at a yard sale…" autocomplete="off" maxlength="40"></label>
         <p class="mute" style="font-size:14px">The money that ended up in your pocket, after any fees and shipping. Cash sale? Just the cash.</p>
         <div id="ownerSold" hidden>
           <div class="calc"><span class="mute" id="f_theirsL">Their share</span><b id="f_theirs">$0.00</b></div>
@@ -364,7 +373,7 @@
   </form>
 </dialog>
 
-<datalist id="cats"></datalist><datalist id="srcs"></datalist><datalist id="bins"></datalist><datalist id="owners"></datalist>
+<datalist id="cats"></datalist><datalist id="srcs"></datalist><datalist id="bins"></datalist><datalist id="owners"></datalist><datalist id="vias"></datalist>
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastBtn" hidden>Undo</button></div>
 <div id="print" aria-hidden="true"></div>
 
