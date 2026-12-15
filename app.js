@@ -1151,7 +1151,8 @@ async function loadImport(file) {
     const inBin = bin ? stock.filter(i => binOf(i.bin) === bin) : [];
     const both = sug.filter(i => inBin.includes(i));
     const pick = both.length === 1 ? both[0] : sug.length === 1 ? sug[0] : inBin.length === 1 ? inBin[0] : null;
-    return {...l, status: 'ask', target: pick ? pick.id : '', sug: sug.map(i => i.id), inBin: inBin.map(i => i.id)};
+    // No likely match in stock: add it as a new item so every sale gets tracked. Several look-alikes: you choose.
+    return {...l, status: 'ask', target: pick ? pick.id : sug.length ? '' : 'new', sug: sug.map(i => i.id), inBin: inBin.map(i => i.id)};
   });
   renderImport();
 }
@@ -1185,15 +1186,40 @@ function renderImport() {
   $('#impPreview').innerHTML =
     '<div class="isum"><div><b>' + m.length + '</b><span>matched by SKU</span></div><div><b>' + a.length + '</b><span>need you to pick</span></div><div><b>' + d.length + '</b><span>already imported</span></div><div><b class="num">' + money0(pay) + '</b><span>payout to import</span></div></div>'
     + (impLines.some(l => l.estimated) ? '<p class="mute" style="font-size:14px;margin-top:10px">This report has no net amount column, so fees are estimated from your Settings. The Transaction report from Payments has exact fees.</p>' : '')
-    + (a.length ? '<h3 style="margin-top:18px">Which item was this?</h3><p class="mute" style="font-size:14px">These sales have no matching SKU. Pick the item, add it as new, or skip it.</p><div class="ilist">' + a.map((l, i) => '<div class="irow">' + line(l) + '<div class="ipick"><select data-imp="' + impLines.indexOf(l) + '" aria-label="Match for ' + esc(l.title) + '">' + opt(l) + '</select>'
+    + (a.length ? '<h3 style="margin-top:18px">Which item was this?</h3><p class="mute" style="font-size:14px">These sales have no matching SKU, so they’re added as new items. If one is already in your inventory, pick it instead. Selling it for someone else? Change <b>Whose was it</b>.</p><div class="ilist">' + a.map((l, i) => '<div class="irow">' + line(l) + '<div class="ipick"><select data-imp="' + impLines.indexOf(l) + '" aria-label="Match for ' + esc(l.title) + '">' + opt(l) + '</select>'
       + (stock.length ? '<input type="search" class="isearch" data-impq="' + impLines.indexOf(l) + '" placeholder="Or search your items" aria-label="Search your items for ' + esc(l.title) + '" autocomplete="off"><div class="ires" id="ires' + impLines.indexOf(l) + '"></div>' : '')
-      + (l.target === 'new' ? '<label class="icost">What you paid<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Not sure" data-impcost="' + impLines.indexOf(l) + '" value="' + esc(l.cost ?? '') + '"></label>' : '') + '</div></div>').join('') + '</div>' : '')
+      + (l.target === 'new' ? impWho(l, impLines.indexOf(l)) + (l.owner || l.otherOpen ? '' : '<label class="icost">What you paid<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Not sure" data-impcost="' + impLines.indexOf(l) + '" value="' + esc(l.cost ?? '') + '"></label>') : '') + '</div></div>').join('') + '</div>' : '')
     + (m.length ? '<details class="imatched"' + (a.length ? '' : ' open') + ' style="margin-top:14px"><summary>' + m.length + ' sale' + (m.length === 1 ? '' : 's') + ' matched by SKU</summary><div class="ilist">' + m.map(l => { const it = byId(l.target); return '<div class="irow">' + line(l) + '<span class="mute" style="font-size:14px">' + (it.soldDate && !it.ebayKey ? 'Replaces your manual sale numbers' : 'Marks ' + esc(it.sku) + ' sold') + '</span></div>'; }).join('') + '</div></details>' : '')
     + (!m.length && !a.length ? '<p style="margin-top:14px">Everything in this report has already been imported.</p>' : '');
   $('#impStart').hidden = true; $('#impPreview').hidden = false; $('#impFoot').hidden = false;
   const n = m.length + a.filter(l => l.target).length;
   $('#impGo').textContent = n ? 'Import ' + n + ' sale' + (n === 1 ? '' : 's') : 'Nothing to import';
   $('#impGo').disabled = !n;
+}
+// Whose was a new sale? Yours, or someone you sell for (with their usual deal), or someone new.
+const impDeal = name => { // the cut you kept last time for this person: 0 means they got it all
+  const k = name.toLowerCase(), it = data.items.filter(i => ownerOf(i).toLowerCase() === k).sort((a, b) => String(b.createdAt).localeCompare(a.createdAt))[0];
+  if (it) return cutOf(it);
+  const l = impLines.find(x => x.target === 'new' && x.owner && x.owner.trim().toLowerCase() === k); return l && l.deal === 'cut' ? Math.min(100, Math.max(0, n(l.cutV))) : 0;
+};
+const impOwners = () => { const m = new Map(); for (const nm of [...data.items.map(ownerOf), ...impLines.filter(l => l.target === 'new').map(l => (l.owner || '').trim())]) if (nm && !m.has(nm.toLowerCase())) m.set(nm.toLowerCase(), nm); return [...m.values()].sort(); };
+const dealText = c => c ? 'I keep ' + fmtPct(c) : 'they get it all';
+function impWhoOpts(l) {
+  const val = l.otherOpen ? 'other' : l.owner ? 'o:' + l.owner.toLowerCase() : '';
+  return '<option value="">Mine</option>'
+    + impOwners().map(nm => '<option value="' + esc('o:' + nm.toLowerCase()) + '"' + (val === 'o:' + nm.toLowerCase() ? ' selected' : '') + '>' + esc(nm + '’s (' + dealText(impDeal(nm)) + ')') + '</option>').join('')
+    + '<option value="other"' + (l.otherOpen ? ' selected' : '') + '>Someone else’s…</option>';
+}
+// While you type a name or cut, the other rows' Whose lists pick it up without redrawing the row you're in.
+function refreshWho() {
+  for (const el of document.querySelectorAll('select[data-impwho]')) { const h = impWhoOpts(impLines[+el.dataset.impwho]); if (el !== document.activeElement && el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } }
+}
+function impWho(l, idx) {
+  let h = '<label class="icost">Whose was it<select data-impwho="' + idx + '">' + impWhoOpts(l) + '</select></label>';
+  if (l.otherOpen) h += '<div class="iwho"><input data-impown="' + idx + '" list="owners" placeholder="Their name" aria-label="Whose it was" maxlength="40" value="' + esc(l.owner || '') + '">'
+    + '<select data-impdeal="' + idx + '" aria-label="The deal"><option value="all">They get it all</option><option value="cut"' + (l.deal === 'cut' ? ' selected' : '') + '>I keep a cut</option></select>'
+    + (l.deal === 'cut' ? '<label class="icost">Your cut (%)<input type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Such as 30" data-impcutv="' + idx + '" value="' + esc(l.cutV ?? '') + '"></label>' : '') + '</div>';
+  return h;
 }
 // Matching helpers. Identical items (same name, cost, lot, location and owner) show once as "× 20",
 // and each sale picking that group gets the next one nobody else has picked.
@@ -1225,14 +1251,32 @@ function impSet(idx, id) {
 $('#impPreview').addEventListener('input', e => {
   const c = e.target.closest('[data-impcost]'); if (c) impLines[+c.dataset.impcost].cost = c.value;
   const q = e.target.closest('[data-impq]'); if (q) impSearch(+q.dataset.impq, q.value);
+  const o = e.target.closest('[data-impown]'); if (o) { impLines[+o.dataset.impown].owner = o.value; refreshWho(); }
+  const c2 = e.target.closest('[data-impcutv]'); if (c2) { impLines[+c2.dataset.impcutv].cutV = c2.value; refreshWho(); }
 });
 $('#impPreview').addEventListener('keydown', e => { // Enter picks the top result
   const q = e.target.closest('[data-impq]'); if (!q || e.key !== 'Enter') return;
   e.preventDefault(); const b = $('#ires' + q.dataset.impq + ' [data-impset]'); if (b) b.click();
 });
 $('#impPreview').addEventListener('click', e => { const b = e.target.closest('[data-impset]'); if (b) impSet(+b.dataset.impset, b.dataset.id); });
-$('#impPreview').addEventListener('change', e => { const s = e.target.closest('select[data-imp]'); if (s) impSet(+s.dataset.imp, s.value); });
+$('#impPreview').addEventListener('change', e => {
+  const s = e.target.closest('select[data-imp]'); if (s) impSet(+s.dataset.imp, s.value);
+  const w = e.target.closest('[data-impwho]');
+  if (w) { const idx = +w.dataset.impwho, l = impLines[idx], v = w.value;
+    l.otherOpen = v === 'other';
+    if (v.startsWith('o:')) { l.owner = impOwners().find(nm => nm.toLowerCase() === v.slice(2)) || ''; const c = impDeal(l.owner); l.deal = c ? 'cut' : 'all'; l.cutV = c || ''; }
+    else { l.owner = ''; l.deal = 'all'; l.cutV = ''; }
+    l.dealSet = false;
+    renderImport(); if (l.otherOpen) $('[data-impown="' + idx + '"]')?.focus(); }
+  const d = e.target.closest('[data-impdeal]'); if (d) { const idx = +d.dataset.impdeal; impLines[idx].deal = d.value; impLines[idx].dealSet = true; renderImport(); if (d.value === 'cut') $('[data-impcutv="' + idx + '"]')?.focus(); }
+  // Someone you've sold for before? Use the same deal as last time.
+  const o = e.target.closest('[data-impown]');
+  if (o) { const l = impLines[+o.dataset.impown], nm = o.value.trim(); if (nm && impOwners().some(x => x.toLowerCase() === nm.toLowerCase()) && !l.dealSet) { const c = impDeal(nm); l.deal = c ? 'cut' : 'all'; l.cutV = c || ''; renderImport(); } }
+});
 async function applyImport() {
+  const noName = impLines.findIndex(l => l.status !== 'done' && l.target === 'new' && l.otherOpen && !String(l.owner || '').trim());
+  if (noName >= 0) { toast('Type whose it was, or pick Mine'); $('[data-impown="' + noName + '"]')?.focus(); return; }
+  const whoOf = l => { const owner = String(l.owner || '').trim(); return owner ? {owner, cut: l.deal === 'cut' ? Math.min(100, Math.max(0, n(l.cutV))) : 0} : null; };
   const before = JSON.parse(JSON.stringify(data)); let count = 0;
   data.imports = data.imports || [];
   for (const l of impLines) {
@@ -1240,7 +1284,7 @@ async function applyImport() {
     const sold = {soldDate: l.date || ymd(today()), payout: l.payout, soldPrice: l.price, fees: l.fees, ship: l.ship, ebayKey: l.key, ebayOrder: l.order, soldVia: 'eBay', updatedAt: nowISO()};
     if (l.target === 'new') {
       const taken = l.skuGuess && data.items.some(i => String(i.sku).toUpperCase() === l.skuGuess);
-      data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), ...(String(l.cost ?? '').trim() !== '' ? {cost: Math.round(n(l.cost) * 100) / 100, notes: 'Imported from eBay.'} : {cost: 0, costUnknown: true, notes: 'Imported from eBay. Add what you paid.'}), createdAt: nowISO(), ...sold}));
+      data.items.push(clean({id: uid(), sku: l.skuGuess && !taken ? l.skuGuess : nextSku(), bin: l.bin, title: l.title || 'eBay sale ' + l.order, boughtDate: l.date || ymd(today()), ...(whoOf(l) ? {...whoOf(l), cost: 0, notes: 'Imported from eBay.'} : String(l.cost ?? '').trim() !== '' ? {cost: Math.round(n(l.cost) * 100) / 100, notes: 'Imported from eBay.'} : {cost: 0, costUnknown: true, notes: 'Imported from eBay. Add what you paid.'}), createdAt: nowISO(), ...sold}));
     } else {
       const it = data.items.find(i => i.id === l.target); if (!it) continue;
       Object.assign(it, sold);
@@ -1251,7 +1295,7 @@ async function applyImport() {
   if (!count) return;
   await save();
   toast('Imported ' + count + ' sale' + (count === 1 ? '' : 's'), () => { data = before; save(); });
-  const unknown = impLines.filter(l => l.target === 'new' && String(l.cost ?? '').trim() === '').length;
+  const unknown = impLines.filter(l => l.status !== 'done' && l.target === 'new' && !whoOf(l) && String(l.cost ?? '').trim() === '').length;
   if (unknown) showNotice(unknown + ' imported sale' + (unknown === 1 ? ' has' : 's have') + ' no cost yet, so profit may be too high.', 'Add costs', () => { hideNotice(); filter = 'nocost'; limit = PAGE; renderTable(); goInventory(); });
 }
 $('#importBtn').addEventListener('click', openImport);
