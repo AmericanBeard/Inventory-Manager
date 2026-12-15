@@ -104,7 +104,7 @@ function download(name, text, type) {
 
 /* ---------- periods ---------- */
 const startOf = (d, p) => { d = new Date(d); d.setHours(0, 0, 0, 0);
-  if (p === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7); }
+  if (p === 'week') { d.setDate(d.getDate() - d.getDay()); } // weeks run Sunday to Saturday
   else if (p === 'month') d.setDate(1);
   else if (p === 'quarter') { d.setDate(1); d.setMonth(d.getMonth() - d.getMonth() % 3); }
   else if (p === 'year') d.setMonth(0, 1);
@@ -114,9 +114,17 @@ const add = (d, p, k) => { d = new Date(d);
   else if (p === 'month') d.setMonth(d.getMonth() + k); else if (p === 'quarter') d.setMonth(d.getMonth() + 3 * k);
   else d.setFullYear(d.getFullYear() + k); return d; };
 const NAMES = {day:['today','yesterday'], week:['this week','last week'], month:['this month','last month'], quarter:['this quarter','last quarter'], year:['this year','last year']};
-const BUCKETS = {day:14, week:12, month:12, quarter:8, year:5};
-const UNITS = {day:'days', week:'weeks', month:'months', quarter:'quarters', year:'years'};
-const blabel = (d, p) => p === 'day' || p === 'week' ? short(d) : p === 'month' ? MON[d.getMonth()] : p === 'quarter' ? 'Q' + (Math.floor(d.getMonth() / 3) + 1) + " '" + String(d.getFullYear()).slice(2) : String(d.getFullYear());
+// The chart shows only the current period, split into days or months.
+const SUB = {day:'day', week:'day', month:'day', quarter:'month', year:'month'};
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const blabel = (d, p) => p === 'day' ? 'Today' : p === 'week' ? DOW[d.getDay()] : p === 'month' ? String(d.getDate()) : MON[d.getMonth()];
+const FULLMON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function chartCaption(s) {
+  const e = add(s, period, 1); e.setDate(e.getDate() - 1);
+  return period === 'day' ? 'Today' : period === 'week' ? 'This week: Sunday ' + short(s) + ' to Saturday ' + short(e)
+    : period === 'month' ? FULLMON[s.getMonth()] + ', day by day' : period === 'quarter' ? 'Q' + (Math.floor(s.getMonth() / 3) + 1) + ': ' + FULLMON[s.getMonth()] + ' to ' + FULLMON[e.getMonth()]
+    : s.getFullYear() + ': January to December';
+}
 
 // What you actually received for a sale. Older records without a payout work it out from price, fees and shipping.
 const payoutOf = it => it.payout != null ? n(it.payout) : n(it.soldPrice) - n(it.fees) - n(it.ship);
@@ -167,7 +175,7 @@ function renderHero() {
     ['Spent on inventory', money0(m.bought), ''],
     ['Supplies & fees', money0(m.sup), '']];
   $('#kpis').innerHTML = k.map(x => '<div class="kpi"><span class="mute">' + x[0] + '</span><b class="num">' + x[1] + '</b>' + x[2] + '</div>').join('');
-  $('#chartcap').textContent = 'Last ' + BUCKETS[period] + ' ' + UNITS[period];
+  $('#chartcap').textContent = chartCaption(s);
   drawChart(); renderMarkets(s, e);
 }
 function renderMarkets(a, b) {
@@ -190,21 +198,22 @@ function renderMarkets(a, b) {
 function drawChart() {
   const svg = $('#chart'), W = svg.clientWidth || 600, H = 260;
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  const N = BUCKETS[period], cur = startOf(today(), period), bs = [];
-  for (let i = N - 1; i >= 0; i--) { const a = add(cur, period, -i), b = add(a, period, 1); bs.push({a, ...metrics(a, b)}); }
-  const top = Math.max(...bs.map(b => b.rev), ...bs.map(b => b.net)), max = top > 0 ? top : 100, min = Math.min(0, ...bs.map(b => b.net));
+  const s0 = startOf(today(), period), e0 = add(s0, period, 1), sp = SUB[period], bs = [], now = today();
+  for (let a = new Date(s0); a < e0; a = add(a, sp, 1)) { const b = add(a, sp, 1); bs.push({a, now: now >= a && now < b, ...metrics(a, b)}); }
+  const N = bs.length, ni = bs.findIndex(b => b.now);
+  const top = Math.max(...bs.map(b => b.rev), ...bs.map(b => b.net)), max = top > 0 ? top : 100, min = Math.min(0, ...bs.map(b => b.net)); // no sales yet: $0 / $50 / $100
   const L = 44, R = 6, T = 22, B = 26, ih = H - T - B, iw = W - L - R, y = v => T + (max - v) / (max - min) * ih;
-  const bw = iw / N, gap = Math.max(3, bw * .22), every = Math.ceil(N / Math.max(1, Math.floor(iw / (period === 'month' || period === 'year' ? 34 : 56)))); // label every bar when it fits
+  const bw = iw / N, gap = Math.max(2, bw * .22), every = Math.ceil(N / Math.max(1, Math.floor(iw / (period === 'month' ? 24 : 34)))); // label every bar when it fits
   const ticks = [0, max / 2, max].concat(min < 0 ? [min] : []);
   const tl = t => Math.abs(t) >= 1000 ? (t < 0 ? '−' : '') + '$' + (Math.abs(t) / 1000).toFixed(1) + 'k' : money0(t);
   let h = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" class="' + (t === 0 ? 'g0' : 'g') + '"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + tl(t) + '</text>').join('');
   bs.forEach((b, i) => {
-    const x = L + i * bw + gap / 2, w = bw - gap, last = i === N - 1;
-    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="4" class="rev"><title>' + esc(blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
+    const w = Math.min(bw - gap, 72), x = L + i * bw + (bw - w) / 2; // a single day stays a normal-width bar
+    h += '<rect x="' + x + '" y="' + y(b.rev) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(b.rev)) + '" rx="' + Math.min(4, w / 4) + '" class="rev"><title>' + esc(period === 'month' || period === 'week' ? short(b.a) : blabel(b.a, period)) + ': received ' + money(b.rev) + ', profit ' + money(b.net) + '</title></rect>';
     const py = b.net >= 0 ? y(b.net) : y(0), ph = Math.abs(y(b.net) - y(0));
-    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="3" class="' + (b.net < 0 ? 'neg' : 'net') + '" pointer-events="none"/>';
-    if ((N - 1 - i) % every === 0) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (last ? ' class="nowt"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
-    if (last && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (w < 60 ? 'end' : 'middle') + '" class="nowv' + (b.net < 0 ? ' lossv' : '') + '">' + (b.net < 0 ? '−' + money0(-b.net) : money0(b.net)) + '</text>';
+    h += '<rect x="' + (x + w * .2) + '" y="' + py + '" width="' + (w * .6) + '" height="' + ph + '" rx="' + Math.min(3, w / 5) + '" class="' + (b.net < 0 ? 'neg' : 'net') + '" pointer-events="none"/>';
+    if (b.now || i % every === 0 && Math.abs(i - ni) >= every) h += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle"' + (b.now ? ' class="nowt"' : '') + '>' + esc(blabel(b.a, period)) + '</text>';
+    if (b.now && b.net) h += '<text x="' + (x + w / 2) + '" y="' + (Math.min(y(b.rev), py) - 7) + '" text-anchor="' + (i === N - 1 && w < 60 ? 'end' : 'middle') + '" class="nowv' + (b.net < 0 ? ' lossv' : '') + '">' + (b.net < 0 ? '−' + money0(-b.net) : money0(b.net)) + '</text>';
   });
   svg.innerHTML = h;
 }
