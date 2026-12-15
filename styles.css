@@ -337,6 +337,9 @@ dialog form{padding:22px;display:grid;gap:14px}
 .soldbox{border-radius:14px;background:var(--t-mint);padding:14px;display:grid;gap:12px}
 .toggle{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);font-size:16px}
 .toggle input{width:22px;height:22px;min-height:0}
+.otherbox{display:grid;gap:12px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.otherbox[hidden]{display:none}
+.otherbox #ownerHint{margin:0}
 #soldFields{display:grid;gap:12px}
 .calc{font-size:15px;display:flex;justify-content:space-between;gap:10px;padding-top:4px}
 .calc b{font-size:18px}

@@ -376,7 +376,7 @@ function renderPeople() {
       + '<div class="acts">' + (p.owed > .004 ? '<button class="btn sm pri" type="button" data-payowner="' + esc(p.name) + '">Mark ' + money(p.owed) + ' paid</button>' : '')
       + '<button class="btn sm" type="button" data-showowner="' + esc(p.name) + '">See items</button>'
       + '<button class="btn sm ghost" type="button" data-stmt="' + esc(p.name) + '">Statement</button></div></div>';
-  }).join('') : '<div class="card"><p>Selling something for your dad, or taking an item on consignment? Open the item and fill in <b>Belongs to</b> with their name and <b>Your cut</b> (0% if you hand over everything). They’ll show up here.</p></div>';
+  }).join('') : '<div class="card"><p>Selling something for your dad, or taking an item on consignment? Open the item, tick <b>Selling it for someone else</b>, and choose whether you keep a cut or they get all of it. They’ll show up here.</p></div>';
   $('#taxNote').textContent = ps.length ? 'For taxes: eBay reports the full sale amount to the IRS, including what you pass on. The Statement for each person lists every sale, your share, their share and when you paid them, so you can show that money wasn’t yours. Ask a tax preparer how to report it.' : '';
 }
 async function payOwner(name) {
@@ -516,7 +516,10 @@ $('#copyEbay').addEventListener('click', async () => {
 });
 const lastVia = () => { try { return localStorage.getItem('rl_via') || ''; } catch (x) { return ''; } };
 function setSold(on) { $('#f_sold').checked = on; $('#soldFields').hidden = !on; if (on && !$('#f_sdate').value) $('#f_sdate').value = ymd(today()); calcProfit(); }
-function formItem() { return {owner: $('#f_owner').value, cut: $('#f_cut').value, payout: n($('#f_got').value)}; }
+// The owner only counts while "Selling it for someone else" is ticked; "They get all of it" is a 0% cut.
+const formOwner = () => $('#f_forOther').checked ? $('#f_owner').value.trim() : '';
+const formCut = () => $('#f_deal').value === 'all' ? 0 : Math.min(100, Math.max(0, n($('#f_cut').value)));
+function formItem() { return {owner: formOwner(), cut: formCut(), payout: n($('#f_got').value)}; }
 function calcProfit() {
   const f = formItem(), own = ownerOf(f), mine = shareOf(f), p = mine - n($('#f_cost').value), el = $('#f_profit');
   el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg';
@@ -525,16 +528,28 @@ function calcProfit() {
   if (own) { $('#f_theirsL').textContent = own + '’s share'; $('#f_theirs').textContent = money(theirsOf(f)); $('#f_paidL').textContent = 'I’ve paid ' + own + ' their share'; }
 }
 function ownerChanged(prefill) {
-  const own = $('#f_owner').value.trim();
-  $('#cutWrap').hidden = !own; $('#ownerHint').hidden = !own;
-  // Someone you've sold for before? Start with the same cut as last time.
-  if (prefill && own && $('#f_cut').value === '') {
+  const on = $('#f_forOther').checked, own = $('#f_owner').value.trim(), all = $('#f_deal').value === 'all';
+  $('#otherBox').hidden = !on; $('#f_owner').required = on;
+  $('#cutWrap').hidden = all; $('#f_cut').required = on && !all;
+  // Someone you've sold for before? Start with the same deal as last time.
+  if (prefill && on && own && $('#f_cut').value === '') {
     const prev = data.items.filter(i => ownerOf(i).toLowerCase() === own.toLowerCase()).sort((a, b) => String(b.createdAt).localeCompare(a.createdAt))[0];
-    if (prev) $('#f_cut').value = cutOf(prev);
+    if (prev) { const c = cutOf(prev); $('#f_deal').value = c ? 'cut' : 'all'; if (c) $('#f_cut').value = c; ownerChanged(false); return; }
   }
+  const who = own || 'they';
+  $('#ownerHint').textContent = all
+    ? 'Everything you receive goes to ' + (own || 'them') + '. You’ll see what you owe on the dashboard.'
+    : 'Your cut comes out of what you receive, and ' + who + ' get' + (own ? 's' : '') + ' the rest. What you paid is usually $0.';
   calcProfit();
 }
+$('#f_forOther').addEventListener('change', () => {
+  // Their item usually cost you nothing, so start the cost at $0.
+  if ($('#f_forOther').checked && $('#f_cost').value === '' && !$('#f_cost').readOnly && !editing?.costUnknown) $('#f_cost').value = 0;
+  ownerChanged(true);
+  if ($('#f_forOther').checked && !$('#f_owner').value) $('#f_owner').focus();
+});
 $('#f_owner').addEventListener('input', () => ownerChanged(true));
+$('#f_deal').addEventListener('change', () => { ownerChanged(false); if ($('#f_deal').value === 'cut') $('#f_cut').focus(); });
 $('#f_cut').addEventListener('input', calcProfit);
 function openItem(it, sell) {
   editing = it || null;
@@ -545,7 +560,9 @@ function openItem(it, sell) {
   $('#f_bin').value = it?.bin || (it ? '' : lastBin); showEbay();
   $('#f_sdate').value = it?.soldDate || ''; $('#f_got').value = it?.soldDate ? payoutOf(it) : '';
   $('#f_via').value = it?.soldDate ? viaOf(it) : lastVia(); // a new sale starts with the market you used last
-  $('#f_owner').value = it?.owner || ''; $('#f_cut').value = ownerOf(it || {}) ? cutOf(it) : ''; $('#f_paid').checked = !!it?.paidOut;
+  const own0 = ownerOf(it || {}), cut0 = own0 ? cutOf(it) : null;
+  $('#f_forOther').checked = !!own0; $('#f_owner').value = own0;
+  $('#f_deal').value = own0 && !cut0 ? 'all' : 'cut'; $('#f_cut').value = cut0 || ''; $('#f_paid').checked = !!it?.paidOut;
   ownerChanged(false);
   dlgPhotos = [...(it?.photos || [])]; phBusy = 0; renderDlgPhotos();
   // Items from a bulk lot get their cost from the lot, so it can't be typed here.
@@ -577,11 +594,11 @@ $('#itemForm').addEventListener('submit', async e => {
   // Keep eBay's breakdown (from an import) only while the received amount is unchanged.
   const got = sold ? Math.round(n($('#f_got').value) * 100) / 100 : null;
   const keep = sold && editing?.soldDate && Math.abs(payoutOf(editing) - got) < .005;
-  const owner = $('#f_owner').value.trim(), paid = !!owner && sold && $('#f_paid').checked;
+  const owner = formOwner(), paid = !!owner && sold && $('#f_paid').checked;
   const obj = clean({id: editing?.id || uid(), sku, title: $('#f_title').value.trim(), category: $('#f_cat').value.trim(), source: $('#f_src').value.trim(),
     bin: binOf($('#f_bin').value),
     lot: editing?.lot, est: editing?.est, photos: dlgPhotos.length ? [...dlgPhotos] : null,
-    owner, cut: owner ?Math.min(100, Math.max(0, n($('#f_cut').value))) : null, paidOut: paid ? editing?.paidOut || ymd(today()) : null,
+    owner, cut: owner ? formCut() : null, paidOut: paid ? editing?.paidOut || ymd(today()) : null,
     boughtDate: $('#f_bought').value, cost: n($('#f_cost').value), costUnknown: editing?.costUnknown && $('#f_cost').value === '' ? true : null, listPrice: $('#f_list').value ? n($('#f_list').value) : null, notes: $('#f_notes').value.trim(),
     soldDate: sold ? $('#f_sdate').value || ymd(today()) : null, payout: got, soldVia: sold ? $('#f_via').value.trim() : null,
     soldPrice: keep ? editing.soldPrice : null, fees: keep ? editing.fees : null, ship: keep ? editing.ship : null,

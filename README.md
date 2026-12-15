@@ -74,7 +74,7 @@ Box of cables
 
 ## Selling for someone else or on consignment
 
-When an item isn't yours, open it and fill in **Belongs to** (their name) and **Your cut** as a percent of what you receive. Use 0% when you hand over all the money, or your agreed split for consignment, such as 30%. "What you paid" is usually $0.
+When an item isn't yours, open it and tick **Selling it for someone else**. Type their name, then pick the deal: **I keep a cut** (consignment, such as 30% of what you receive) or **They get all of it**. "What you paid" is usually $0.
 
 - When it sells, the form shows their share and your profit. Tick **I've paid them** once you've handed it over.
 - The **Selling for others** section shows each person: what you're holding for them and for how long, what sold, your profit, what you owe and what you've paid this year. **Mark paid** settles everything owed at once.
