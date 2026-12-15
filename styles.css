@@ -45,10 +45,18 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mute)}
 
 /* top bar */
 header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-block:12px}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding-block:10px}
+/* + Add menu */
+.addwrap{position:relative}
+#addBtn{padding-inline:18px}
+.addmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:250px;display:grid;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgb(0 0 0/.14)}
+.addmenu[hidden]{display:none}
+.addmenu button{display:grid;gap:1px;text-align:left;padding:9px 12px;border:0;border-radius:9px;background:none;font:inherit;color:var(--ink);cursor:pointer}
+.addmenu button:hover,.addmenu button:focus-visible{background:var(--t-sky);outline:0}
+.addmenu small{color:var(--mute);font-size:13px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
 /* Dashboard / Inventory pages */
-.views{display:flex;gap:4px;margin-right:auto;background:var(--panel);border:1px solid var(--line);padding:3px;border-radius:11px}
+.views{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);padding:3px;border-radius:11px}
 .views a{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:8px;font-weight:600;font-size:15px;color:var(--mute);text-decoration:none}
 .views a:hover{color:var(--ink)}
 .views a[aria-current]{background:var(--blue);color:var(--onblue)}
@@ -57,9 +65,9 @@ header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;pa
 .views a[aria-current] #invN{background:color-mix(in srgb,var(--onblue) 25%,transparent);color:var(--onblue)}
 body[data-view=inv] main>section:not(#inventory),body:not([data-view=inv]) #inventory{display:none}
 body[data-view=inv] #inventory{min-height:calc(100vh - 80px)}
-@media(max-width:600px){.brand span{display:none}.views a{padding:0 11px}}
+@media(max-width:600px){.brand span{display:none}.views a{padding:0 11px}.addwrap{margin-left:auto}.scanbox{order:5;flex-basis:100%;max-width:none}}
 .brand img{width:30px;height:30px;border-radius:8px}
-.scanbox{position:relative;flex:1 1 260px;max-width:380px}
+.scanbox{position:relative;flex:1 1 220px;max-width:380px;margin-left:auto}
 .scanbox input{padding-left:42px;padding-right:92px}
 .cambtn{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;min-height:0;height:calc(100% - 10px);padding:0 12px;border:0;border-radius:10px;background:var(--blue);color:var(--onblue);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .scanbox .cambtn svg{position:static;transform:none;color:var(--onblue)}

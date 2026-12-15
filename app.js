@@ -250,7 +250,7 @@ function renderTable() {
   $('#count').textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (q.trim() ? ' matching “' + q.trim() + '”' : '');
   $('#printList').hidden = !list.length;
   if (!list.length) {
-    $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : filter === 'noloc' ? 'Everything in stock has a ' + lw() + '.' : 'No items here yet. Use “+ Item bought” to add one.') + '</div></td></tr>';
+    $('#tbody').innerHTML = '<tr><td colspan="8"><div class="empty">' + (q.trim() ? 'No items match that search.' : filter === 'stale' ? 'No stale items. Nice work.' : filter === 'noloc' ? 'Everything in stock has a ' + lw() + '.' : 'No items here yet. Use “+ Add” at the top to add one.') + '</div></td></tr>';
     $('#more').innerHTML = ''; return;
   }
   // Unsold items that match (same name, lot, cost, location, owner, date, no photos) fold into one row with a count.
@@ -1164,6 +1164,17 @@ document.addEventListener('click', e => {
   else if (b.dataset.showowner) { q = $('#scan').value = b.dataset.showowner; filter = 'all'; limit = PAGE; renderTable(); goInventory(); }
 });
 $('#demoBtn').addEventListener('click', () => { showSample = !showSample; try { localStorage.setItem('rl_sample', showSample ? '1' : '0'); } catch (x) {} apply(); });
+// + Add opens a small menu: item, bulk lot or supply cost.
+const addMenu = $('#addMenu'), addBtn = $('#addBtn');
+function setAddMenu(open) { addMenu.hidden = !open; addBtn.setAttribute('aria-expanded', open); if (open) addMenu.querySelector('button').focus(); }
+addBtn.addEventListener('click', e => { e.stopPropagation(); setAddMenu(addMenu.hidden); });
+addMenu.addEventListener('click', () => setAddMenu(false));
+document.addEventListener('click', e => { if (!addMenu.hidden && !e.target.closest('.addwrap')) setAddMenu(false); });
+addMenu.addEventListener('keydown', e => {
+  const bs = [...addMenu.querySelectorAll('button')], k = bs.indexOf(document.activeElement);
+  if (e.key === 'Escape') { setAddMenu(false); addBtn.focus(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[(k + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); }
+});
 $('#addItem').addEventListener('click', () => openItem());
 $('#addSupply').addEventListener('click', () => openSupply());
 $('#addSupply2').addEventListener('click', () => openSupply());

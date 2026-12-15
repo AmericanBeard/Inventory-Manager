@@ -26,12 +26,15 @@
       <input id="scan" type="search" placeholder="Scan barcode or search" autocomplete="off" aria-label="Scan a barcode or search items">
       <button class="cambtn" id="camBtn" type="button" aria-label="Scan a barcode with the camera"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan</button>
     </div>
-    <div class="acts">
-      <button class="btn blue" id="addItem" type="button">+ Item bought</button>
-      <button class="btn" id="addLot" type="button">+ Bulk lot</button>
-      <button class="btn" id="addSupply" type="button">+ Supply cost</button>
-      <button class="btn" id="installBtn" type="button" hidden>Install app</button>
+    <div class="addwrap">
+      <button class="btn blue" id="addBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu">+ Add</button>
+      <div class="addmenu" id="addMenu" role="menu" hidden>
+        <button type="button" role="menuitem" id="addItem"><b>Item bought</b><small>One thing you bought to sell</small></button>
+        <button type="button" role="menuitem" id="addLot"><b>Bulk lot</b><small>Several items for one price</small></button>
+        <button type="button" role="menuitem" id="addSupply"><b>Supply cost</b><small>Mailers, tape, labels, fees</small></button>
+      </div>
     </div>
+    <button class="btn" id="installBtn" type="button" hidden>Install app</button>
   </div>
 </header>
 

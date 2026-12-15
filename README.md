@@ -52,7 +52,7 @@ The item form shows the exact text to paste into the eBay listing's **Custom lab
 
 ## Bulk lots
 
-Bought a whole lot for one price, like an IT e-waste clear out for $650? Click **+ Bulk lot**, enter the total, then add a row for each kind of item with **How many** (use the − and + buttons or type a number). Each row shows the cost of one of that item as you go.
+Bought a whole lot for one price, like an IT e-waste clear out for $650? Click **+ Add → Bulk lot**, enter the total, then add a row for each kind of item with **How many** (use the − and + buttons or type a number). Each row shows the cost of one of that item as you go.
 
 Already have a list? Paste it into an item box and each line becomes its own row:
 
