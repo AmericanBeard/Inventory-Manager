@@ -12,6 +12,7 @@
 --t-peach:light-dark(#fde7da,#3a2620);--c-peach:light-dark(#ad4f25,#ffb894);
 --t-butter:light-dark(#fbf0cf,#342d17);--c-butter:light-dark(#835f00,#f3d27a);
 --t-rose:light-dark(#fbe2e6,#3b1f27);--c-rose:light-dark(#b42f48,#ff9fb0);
+--c-teal:light-dark(#0f7c8c,#7fd8e3);
 /* bar fills */
 --f-sky:light-dark(#9fb1f5,#7f92e6);--f-peach:light-dark(#f6bf8c,#e2a571);--f-rose:light-dark(#f19aa9,#e2879a);
 --h1:light-dark(#e3e9ff,#222844);--h2:light-dark(#efe6fb,#29223f);--h3:light-dark(#fde9df,#30242b);
@@ -104,7 +105,7 @@ body[data-view=inv] #inventory{min-height:calc(100vh - 80px)}
 .kpi{background:var(--glass);border-radius:14px;padding:10px 14px}
 .kpi b{display:block;font-size:clamp(22px,2.4vw,28px);font-weight:700;letter-spacing:-.01em}
 .kpi:nth-child(1) b{color:var(--c-sky)}.kpi:nth-child(2) b{color:var(--c-mint)}.kpi:nth-child(3) b{color:var(--c-lilac)}
-.kpi:nth-child(4) b{color:var(--c-peach)}.kpi:nth-child(5) b{color:var(--c-butter)}.kpi:nth-child(6) b{color:var(--c-rose)}
+.kpi:nth-child(4) b{color:var(--c-peach)}.kpi:nth-child(5) b{color:var(--c-teal)}.kpi:nth-child(6) b{color:var(--c-rose)}
 .kpi span{font-size:14px}
 .kpi i{font-style:normal;font-size:13px;display:block;margin-top:2px}
 .up{color:var(--green)}.down{color:var(--red)}
