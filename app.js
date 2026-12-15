@@ -343,8 +343,7 @@ const LW = () => { const w = String(S().locWord || '').trim() || 'Location'; ret
 const lw = () => LW().toLowerCase();
 function applyLW() {
   document.querySelectorAll('[data-lw]').forEach(el => { el.textContent = el.dataset.lw === 'low' ? lw() : LW(); });
-  document.querySelectorAll('.lr-b').forEach(el => el.setAttribute('aria-label', LW() + ' for these (blank uses the main ' + lw() + ')'));
-  lotBinHints();
+  document.querySelectorAll('.lr-b').forEach(el => { el.setAttribute('aria-label', LW() + ' for these (optional)'); el.placeholder = LW(); });
 }
 function apply() {
   applyLW();
@@ -650,7 +649,7 @@ function openLot(lot) {
   $('#lotTitle').textContent = lot ? lot.name : 'Bulk lot';
   $('#lotIntro').hidden = !!lot;
   $('#l_name').value = lot?.name || ''; $('#l_date').value = lot?.date || ymd(today()); $('#l_total').value = lot?.total ?? '';
-  $('#l_src').value = lot?.source || ''; $('#l_cat').value = lot?.category || ''; $('#l_bin').value = lot?.bin || lastBin; $('#l_split').value = lot?.split || 'even';
+  $('#l_src').value = lot?.source || ''; $('#l_cat').value = lot?.category || ''; $('#l_split').value = lot?.split || 'even';
   $('#lotRows').innerHTML = ''; addLotRow(); $('#l_newL').textContent = lot ? 'Found more in the lot? Add them here' : 'What’s in the lot';
   $('#delLot').hidden = !lot; $('#lotHave').hidden = !lot;
   renderLot();
@@ -661,7 +660,7 @@ function addLotRow(after, r = {}) {
   const el = document.createElement('div'); el.className = 'lrow';
   el.innerHTML = '<input class="lr-t" placeholder="Dell OptiPlex desktop" aria-label="Item" maxlength="120" enterkeyhint="next">'
     + '<div class="qty"><button type="button" data-q="-1" aria-label="One fewer">−</button><input class="lr-q num" type="number" min="1" max="' + MAXQ + '" step="1" inputmode="numeric" value="1" aria-label="How many"><button type="button" data-q="1" aria-label="One more">+</button></div>'
-    + '<input class="lr-b" list="bins" maxlength="12" autocomplete="off" aria-label="' + esc(LW() + ' for these (blank uses the main ' + lw() + ')') + '">'
+    + '<input class="lr-b" list="bins" maxlength="12" autocomplete="off" aria-label="' + esc(LW() + ' for these (optional)') + '" placeholder="' + esc(LW()) + '">'
     + '<input class="lr-e num" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Worth each" aria-label="Worth each">'
     + '<span class="lr-c num" aria-live="polite"></span>'
     + '<button type="button" class="lrdel" aria-label="Remove this item">×</button>';
@@ -670,12 +669,8 @@ function addLotRow(after, r = {}) {
   el.querySelector('.lr-b').value = r.bin || '';
   el.querySelector('.lr-e').value = r.est || '';
   after ? after.after(el) : $('#lotRows').append(el);
-  lotBinHints();
   return el;
 }
-// A row's bin box shows the lot's bin faintly, so blank clearly means "same as the lot".
-function lotBinHints() { const b = binOf($('#l_bin').value); for (const el of document.querySelectorAll('#lotRows .lr-b')) el.placeholder = b || LW(); }
-$('#l_bin').addEventListener('input', lotBinHints);
 // "x19 Dell desktops" typed in the item box counts as 19 right away, before it's tidied into How many.
 const lotRowsRead = () => [...document.querySelectorAll('#lotRows .lrow')].map(el => {
   const raw = el.querySelector('.lr-t').value.trim(), p = parseLotLine(raw), typed = p && p.title !== raw;
@@ -765,7 +760,7 @@ $('#lotForm').addEventListener('submit', async e => {
   if (!prev && !fresh.length) { toast('Add at least one item to the lot'); $('#lotRows .lr-t').focus(); return; }
   const before = JSON.parse(JSON.stringify(data));
   const lot = clean({id: prev?.id || uid(), name: $('#l_name').value.trim(), date: $('#l_date').value, total: Math.round(n($('#l_total').value) * 100) / 100,
-    source: $('#l_src').value.trim(), category: $('#l_cat').value.trim(), bin: binOf($('#l_bin').value), split: $('#l_split').value, createdAt: prev?.createdAt || nowISO()});
+    source: $('#l_src').value.trim(), category: $('#l_cat').value.trim(), split: $('#l_split').value, createdAt: prev?.createdAt || nowISO()});
   data.lots = (data.lots || []).filter(l => l.id !== lot.id).concat(lot);
   if (prev) lotItems(lot.id).forEach(i => {
     const el = $('#lotList input[data-est="' + i.id + '"]'); if (el) { if (n(el.value) > 0) i.est = n(el.value); else delete i.est; }
@@ -776,12 +771,11 @@ $('#lotForm').addEventListener('submit', async e => {
   const tag = lot.name + ' #', esc_ = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let num = Math.max(0, ...lotItems(lot.id).map(i => +((String(i.title).match(new RegExp('^' + esc_ + '(\\d+)$')) || [])[1] || 0)));
   fresh.forEach((f, k) => {
-    const it = clean({id: uid(), sku: nextSku(), title: f.title || tag + (++num), category: lot.category, source: lot.source, bin: f.bin || lot.bin, boughtDate: lot.date, cost: 0, lot: lot.id, est: f.est || null,
+    const it = clean({id: uid(), sku: nextSku(), title: f.title || tag + (++num), category: lot.category, source: lot.source, bin: f.bin, boughtDate: lot.date, cost: 0, lot: lot.id, est: f.est || null,
       createdAt: new Date(t0 + k).toISOString(), updatedAt: nowISO()});
     data.items.push(it); added.push(it);
   });
   resplit(lot);
-  if (lot.bin) lastBin = lot.bin;
   $('#lotDlg').close();
   await save();
   if (added.length) toast('Added ' + added.length + ' item' + (added.length === 1 ? '' : 's') + (lot.split === 'value' ? ', cost split by value' : ' at about ' + money(added[0].cost) + ' each'),() => printLabels(added), 'Print labels');
