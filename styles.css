@@ -246,6 +246,9 @@ td.r,th.r{text-align:right}
 .lr-c{font-weight:700;white-space:nowrap}
 dialog:not(.byval) :is(.lrhead,.lrow){grid-template-columns:minmax(0,1fr) 128px 92px 84px 36px}
 dialog:not(.byval) :is(.lr-e,.lr-ecol){display:none}
+.sellqty{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-weight:600}
+.sellqty .qty{width:140px}
+.sellqty small{font-weight:400}
 .qty{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
 .qty button{width:38px;flex:none;border:0;background:none;font-size:20px;font-weight:700;color:var(--blueink);min-height:42px}
 .qty button:hover{background:var(--t-sky)}

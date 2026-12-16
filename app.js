@@ -288,7 +288,7 @@ function renderTable() {
   // Lot items compare by estimated value instead of cost, because an even split can leave them 1¢ apart.
   const rows = [], byKey = new Map();
   for (const i of list) {
-    const key = i.soldDate || i.photos?.length ? null : [String(i.title).trim().toLowerCase(), i.lot || '', i.lot ? 'v' + n(i.est) : n(i.cost), binOf(i.bin), ownerOf(i), cutOf(i), i.boughtDate || '', n(i.listPrice)].join('|');
+    const key = rowKey(i);
     if (key && byKey.has(key)) { byKey.get(key).its.push(i); continue; }
     const r = {key, its: [i]}; rows.push(r); if (key) byKey.set(key, r);
   }
@@ -307,6 +307,8 @@ function renderTable() {
 const setlocBox = (ids, label) => filter === 'noloc' && !demo ? '<input class="setloc" data-setloc="' + esc(ids.join(',')) + '" list="bins" maxlength="12" autocomplete="off" placeholder="' + esc(LW()) + '" aria-label="' + esc(LW() + ' for ' + label) + '" enterkeyhint="next">' : '';
 const pillsOf = i => (ownerOf(i) ? ' <span class="pill own" title="Selling for someone else">For ' + esc(ownerOf(i)) + ' · ' + esc(cutText(i)) + '</span>' : '') + (i.lot && lotById(i.lot) ? ' <button type="button" class="pill lotp" data-lotopen="' + esc(i.lot) + '" title="Bulk lot. Click to open">Lot: ' + esc(lotById(i.lot).name) + '</button>' : '');
 const ageP = (a, T) => '<span class="pill ' + (a >= T ? 'x' : a >= T * .66 ? 'o' : '') + '">' + a + ' days</span>';
+// Unsold items that are the same in every way that matters fold into one row (and can be sold several at a time).
+const rowKey = i => i.soldDate || i.photos?.length ? null : [String(i.title).trim().toLowerCase(), i.lot || '', i.lot ? 'v' + n(i.est) : n(i.cost), binOf(i.bin), ownerOf(i), cutOf(i), i.boughtDate || '', n(i.listPrice)].join('|');
 function groupRow(its, key, open, T) {
   const i = its[0], skus = its.map(x => x.sku).sort((a, b) => String(a).localeCompare(b, undefined, {numeric: true}));
   return '<tr class="grp' + (open ? ' open' : '') + '"><td><span class="skurange">' + esc(skus[0]) + ' <br>to ' + esc(skus[skus.length - 1]) + '</span>' + (i.bin ? '<br><span class="bin" title="' + esc(LW()) + '">' + esc(i.bin) + '</span>' : '') + setlocBox(its.map(x => x.id), its.length + ' × ' + i.title) + '</td>'
@@ -521,12 +523,21 @@ function setSold(on) { $('#f_sold').checked = on; $('#soldFields').hidden = !on;
 const formOwner = () => $('#f_forOther').checked ? $('#f_owner').value.trim() : '';
 const formCut = () => $('#f_deal').value === 'all' ? 0 : Math.min(100, Math.max(0, n($('#f_cut').value)));
 function formItem() { return {owner: formOwner(), cut: formCut(), payout: n($('#f_got').value)}; }
+// Selling several identical items: what you received is split evenly across them (to the cent).
+let sellAlike = [];
+const sellQty = () => sellAlike.length > 1 && !$('#qtyRow').hidden ? Math.min(sellAlike.length, Math.max(1, Math.round(n($('#f_qty').value)) || 1)) : 1;
+const sellParts = q => allocate(Math.round(n($('#f_got').value) * 100) / 100, Array(q).fill(1));
 function calcProfit() {
-  const f = formItem(), own = ownerOf(f), mine = shareOf(f), p = mine - n($('#f_cost').value), el = $('#f_profit');
+  const q = sellQty(), f = formItem(), own = ownerOf(f);
+  const parts = q > 1 ? sellParts(q) : [f.payout];
+  const mine = parts.reduce((t, p) => t + shareOf({...f, payout: p}), 0), theirs = parts.reduce((t, p) => t + theirsOf({...f, payout: p}), 0);
+  const p = mine - (q > 1 ? sellAlike.slice(0, q).reduce((t, i) => t + n(i.cost), 0) : n($('#f_cost').value)), el = $('#f_profit');
+  $('#f_gotL').textContent = q > 1 ? 'What you received for all ' + q : 'What you received';
+  $('#qtyOf').textContent = sellAlike.length > 1 ? 'of ' + sellAlike.length + (q > 1 && $('#f_got').value ? ' · ' + (parts.some(x => x !== parts[0]) ? 'about ' : '') + money(n($('#f_got').value) / q) + ' each' : '') : '';
   el.textContent = money(p); el.className = p >= 0 ? 'pos' : 'neg';
-  $('#f_profitL').textContent = own ? 'Your profit (' + cutText(f) + ')' : 'Profit on this item';
+  $('#f_profitL').textContent = (own ? 'Your profit (' + cutText(f) + ')' : q > 1 ? 'Profit on these ' + q : 'Profit on this item');
   $('#ownerSold').hidden = !own;
-  if (own) { $('#f_theirsL').textContent = own + '’s share'; $('#f_theirs').textContent = money(theirsOf(f)); $('#f_paidL').textContent = 'I’ve paid ' + own + ' their share'; }
+  if (own) { $('#f_theirsL').textContent = own + '’s share'; $('#f_theirs').textContent = money(theirs); $('#f_paidL').textContent = 'I’ve paid ' + own + ' their share'; }
 }
 function ownerChanged(prefill) {
   const on = $('#f_forOther').checked, own = $('#f_owner').value.trim(), all = $('#f_deal').value === 'all';
@@ -574,13 +585,18 @@ function openItem(it, sell) {
   setSold(!!it?.soldDate || !!sell);
   // Marking an item sold only needs the money and the date. "Edit details" shows the rest.
   const quick = !!(sell && it && !it.soldDate);
+  // Identical items in stock (like 19 lenovo computers) can be sold several at once.
+  const k = quick && rowKey(it); sellAlike = k ? [it, ...items.filter(x => x !== it && x.id !== it.id && rowKey(x) === k).sort((a, b) => String(a.sku).localeCompare(b.sku, undefined, {numeric: true}))] : [];
+  $('#qtyRow').hidden = sellAlike.length < 2; $('#f_qty').max = sellAlike.length; $('#f_qty').value = 1; calcProfit();
   $('#itemDlg').classList.toggle('selling', quick);
   $('#itemForm [type=submit]').textContent = quick ? 'Mark sold' : 'Save';
   if (quick) $('#sellSum').innerHTML = '<b>' + esc(it.title) + '</b><small>' + esc([it.sku, it.bin ? LW() + ' ' + it.bin : '', ownerOf(it) ? 'for ' + ownerOf(it) : 'paid ' + money(n(it.cost))].filter(Boolean).join(' · ')) + '</small>';
   $('#itemDlg').showModal();
   setTimeout(() => (sell ? $('#f_got') : $('#f_title')).focus(), 30);
 }
-$('#allDetails').addEventListener('click', () => { $('#itemDlg').classList.remove('selling'); $('#itemTitle').textContent = 'Edit item'; $('#f_title').focus(); });
+$('#f_qty').addEventListener('input', calcProfit);
+$('#qtyRow').addEventListener('click', e => { const b = e.target.closest('[data-fq]'); if (!b) return; const el = $('#f_qty'); el.value = Math.min(sellAlike.length, Math.max(1, (Math.round(n(el.value)) || 1) + +b.dataset.fq)); calcProfit(); });
+$('#allDetails').addEventListener('click', () => { $('#qtyRow').hidden = true; calcProfit(); $('#itemDlg').classList.remove('selling'); $('#itemTitle').textContent = 'Edit item'; $('#f_title').focus(); });
 $('#f_sold').addEventListener('change', e => { setSold(e.target.checked); if (e.target.checked) setTimeout(() => $('#f_got').focus(), 0); });
 ['#f_got', '#f_cost'].forEach(s => $(s).addEventListener('input', calcProfit));
 $('#itemForm').addEventListener('submit', async e => {
@@ -606,6 +622,18 @@ $('#itemForm').addEventListener('submit', async e => {
     ebayKey: sold ? editing?.ebayKey : null, ebayOrder: sold ? editing?.ebayOrder : null,
     createdAt: editing?.createdAt || nowISO(), updatedAt: nowISO()});
   const prev = editing ? {...editing} : null;
+  const q = sold && !prev?.soldDate ? sellQty() : 1;
+  if (q > 1) {
+    // The others get the same sale (date, market, owner deal) and their even share of the money.
+    const before = JSON.parse(JSON.stringify(data)), parts = sellParts(q), its = sellAlike.slice(0, q).map(x => data.items.find(i => i.id === x.id)).filter(Boolean);
+    const sale = {soldDate: obj.soldDate, soldVia: obj.soldVia, owner: obj.owner, cut: obj.cut, paidOut: obj.paidOut, updatedAt: nowISO()};
+    its.forEach((i, k) => { if (k === 0) Object.assign(i, obj, {payout: parts[0]}); else { Object.assign(i, sale, {payout: parts[k]}); for (const f of ['owner', 'cut', 'paidOut', 'soldVia']) if (i[f] == null || i[f] === '') delete i[f]; } });
+    if (obj.soldVia) try { localStorage.setItem('rl_via', obj.soldVia); } catch (x) {}
+    $('#itemDlg').close(); await save();
+    const pr = its.reduce((t, i) => t + profitOf(i), 0), owe = its.reduce((t, i) => t + theirsOf(i), 0);
+    toast('Sold ' + q + ' · ' + (parts.some(x => x !== parts[0]) ? 'about ' : '') + money(parts.reduce((t, x) => t + x, 0) / q) + ' each · ' + money(pr) + ' profit' + (owner && !paid && owe > .004 ? ' · you owe ' + owner + ' ' + money(owe) : ''), () => { data = before; save(); });
+    return;
+  }
   if (!prev) lastBin = obj.bin || ''; // the next new item starts in the same bin
   if (obj.soldVia) try { localStorage.setItem('rl_via', obj.soldVia); } catch (x) {}
   $('#itemDlg').close();
